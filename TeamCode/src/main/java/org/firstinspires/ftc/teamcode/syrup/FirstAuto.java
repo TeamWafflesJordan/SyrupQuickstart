@@ -24,6 +24,7 @@ public class FirstAuto extends SyrupAuto {
         f.adaptive(false); // Experimental. Compare against baseline before enabling.
         if(MotionLimits.USE_PID)f.gains(MotionLimits.KP,MotionLimits.KI,MotionLimits.KD);
         if(MotionLimits.USE_VOLTAGE)f.voltage(hardwareMap.voltageSensor.iterator().next(),MotionLimits.REF_VOLTS);
+        PilotGains.apply(f);
     }
     @Override protected Plan plan(){
         // Replace the return expression with AutoPlans.auto1() after reviewing your export.

@@ -10,12 +10,12 @@ public final class RunLog {
     private static double lastWheel,groundTravel,wheelTravel;
     private static Route.Pose lastPose;
     private static Follower.Diagnostics diagnostics;
-    static synchronized void begin(double seconds){begin(seconds,null);}
-    static synchronized void begin(double seconds,Follower.Diagnostics input){
+    public static synchronized void begin(double seconds){begin(seconds,null);}
+    public static synchronized void begin(double seconds,Follower.Diagnostics input){
         diagnostics=input;lastPose=null;groundTravel=wheelTravel=0;
         start=System.nanoTime();last=start-50000000;n=0;status="RUNNING";estimate=seconds;
     }
-    static synchronized void record(Follower f){
+    public static synchronized void record(Follower f){
         long now=System.nanoTime();
         status=f.state().name();
         if(n>=samples.length||(now-last<50000000&&f.state()==Follower.State.RUNNING))return;
@@ -36,9 +36,9 @@ public final class RunLog {
                 if(wheelTravel>4)slip=100*(wheelTravel-groundTravel)/wheelTravel;
             }
         }
-        samples[n++]="["+(now-start)/1000000+","+a.x+","+a.y+","+a.heading+","+b.x+","+b.y+","+b.heading+","+volts+","+slip+","+wheelTravel+"]";
+        samples[n++]="["+(now-start)/1000000+","+a.x+","+a.y+","+a.heading+","+b.x+","+b.y+","+b.heading+","+volts+","+slip+","+wheelTravel+","+f.forwardCommand+","+f.leftCommand+","+f.turnCommand+","+f.waypoint()+"]";
     }
-    static synchronized void end(){diagnostics=null;if(status.equals("RUNNING"))status="STOPPED";}
+    public static synchronized void end(){diagnostics=null;if(status.equals("RUNNING"))status="STOPPED";}
     public static String json(){
         String[] data;String header;
         synchronized(RunLog.class){

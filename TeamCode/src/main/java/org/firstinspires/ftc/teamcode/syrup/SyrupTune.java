@@ -152,7 +152,7 @@ public final class SyrupTune extends LinearOpMode {
             }
         }finally{
             drive.set(0,0,0);
-            GainReview.close();TunePage.report=model.report("Stopped");
+            GainReview.close();TunePage.report=model.report("Stopped");if(TunePage.report.contains("REF_VOLTS"))TunePage.save("Drive",TunePage.report);
         }
     }
     private String measure(int axis) throws InterruptedException {

@@ -38,17 +38,23 @@ public final class Plan {
         return curve(cx,cy,x,y,h,event,wait,through,Route.Heading.LINEAR,0);
     }
     public Plan curve(double cx,double cy,double x,double y,double h,String event,double wait,boolean through,Route.Heading mode,double mid){
+        return segment(cx,cy,cx,cy,x,y,h,event,wait,through,mode,mid,false);
+    }
+    public Plan cubic(double cx,double cy,double ex,double ey,double x,double y,double h,String event,double wait,boolean through,Route.Heading mode,double mid){
+        return segment(cx,cy,ex,ey,x,y,h,event,wait,through,mode,mid,true);
+    }
+    private Plan segment(double cx,double cy,double ex,double ey,double x,double y,double h,String event,double wait,boolean through,Route.Heading mode,double mid,boolean cubic){
         if(sealed)throw new IllegalStateException("Plan already in use");
         double ux=cx-end.x,uy=cy-end.y;
         boolean join=blend && hypot(tx,ty)>.001 && hypot(ux,uy)>.001
             && tx*ux+ty*uy >= cos(toRadians(2))*hypot(tx,ty)*hypot(ux,uy);
         Route path=join?legs.get(legs.size()-1).path:new Route(end.x,end.y,end.heading);
         Leg next=new Leg(path,event,wait);
-        path.curve(cx,cy,x,y,h,mode,mid);
+        path.segment(cx,cy,ex,ey,x,y,h,mode,mid,cubic);
         if(join)legs.remove(legs.size()-1);
         next.waypoint=++number;
         legs.add(next);
-        tx=x-cx;ty=y-cy;
+        tx=x-ex;ty=y-ey;
         blend=through && event.isEmpty() && wait==0;
         end=path.at(path.length());
         return this;

@@ -30,6 +30,31 @@ public final class Follower {
         if(input==null||!(ref>=9&&ref<=15))throw new IllegalArgumentException("Voltage reference");
         sensorV=input;reference=ref;
     }
+    private double translationF=1,headingI,headingD,headingF,turnSum,turnRate,oldHeading,curveGain=.001;
+    private boolean headingReady;
+    public double forwardCommand,leftCommand,turnCommand;
+    public void translationPIDF(double p,double i,double d,double f){
+        if(!(f>=0&&f<=1.5))throw new IllegalArgumentException("Translation feedforward");
+        gains(p,i,d);translationF=f;
+    }
+    public void headingPIDF(double p,double i,double d,double f){
+        if(!(i>=0&&i<=.005&&d>=0&&d<=.01&&f>=0&&f<=.01))throw new IllegalArgumentException("Heading gains");
+        headingGain(p);headingI=i;headingD=d;headingF=f;headingReady=false;
+    }
+    public void centripetal(double value){
+        if(!(value>=0&&value<=.004))throw new IllegalArgumentException("Curve gain");
+        curveGain=value;
+    }
+    private double yaw(double error,double rate,double dt){
+        if(!headingReady){turnSum=turnRate=0;headingReady=true;}
+        else turnRate+=dt/(.06+dt)*(wrap(error-oldHeading)/dt-turnRate);
+        oldHeading=error;
+        turnSum=abs(error)<15?max(-10,min(10,turnSum+error*dt)):0;
+        return headingP*error+headingI*turnSum+max(-.06,min(.06,headingD*turnRate))+max(-.1,min(.1,headingF*rate));
+    }
+    private void output(double f,double l,double w){
+        forwardCommand=f;leftCommand=l;turnCommand=w;drive.set(f,l,w);
+    }
     private boolean adaptive;
     private double headingP=.013,sideFactor=1,positionTolerance=.75,headingTolerance=3,settle=.1;
     private boolean paused;
@@ -46,7 +71,7 @@ public final class Follower {
         positionTolerance=inches;headingTolerance=degrees;settle=seconds;
     }
     public void pause(){
-        if(state==State.RUNNING){paused=true;drive.set(0,0,0);}
+        if(state==State.RUNNING){paused=true;headingReady=false;output(0,0,0);}
     }
     public boolean resume(){
         if(state!=State.RUNNING||!paused)return false;
@@ -88,7 +113,7 @@ public final class Follower {
     }
     public State state(){return state;}
     public int waypoint(){return plan.legs.get(min(index,plan.legs.size()-1)).waypoint;}
-    private State finish(State s){state=s;drive.set(0,0,0);return s;}
+    private State finish(State s){state=s;headingReady=false;output(0,0,0);return s;}
     public void stop(){if(state==State.RUNNING)finish(State.STOPPED);}
     private static double wrap(double x){return ((x%360+540)%360)-180;}
     public State tick(double dt){
@@ -96,13 +121,13 @@ public final class Follower {
         try{
             if(!(dt>0&&dt<=.25))throw new IllegalStateException("Loop timing");
             actual=sensor.update();
-            if(paused){drive.set(0,0,0);return state;}
+            if(paused){headingReady=false;output(0,0,0);return state;}
             Plan.Leg leg=plan.legs.get(index);
             elapsed+=dt;
             if(elapsed>max(profile.duration,leg.path.length()/(maxPower*fullSpeed))*3+4+leg.wait)
                 throw new IllegalStateException("Waypoint timeout");
             if(hold>=0){
-                drive.set(0,0,0);
+                headingReady=false;output(0,0,0);
                 hold+=dt;
                 if(hold>=leg.wait){
                     if(++index==plan.legs.size())return finish(State.DONE);
@@ -118,7 +143,7 @@ public final class Follower {
             Route.Pose next=leg.path.at(profile.at(time+.03));
             double dx=target.x-actual.x,dy=target.y-actual.y,dh=wrap(target.heading-actual.heading);
             if(time>=profile.duration&&hypot(dx,dy)<positionTolerance&&abs(dh)<headingTolerance){
-                previous=null;drive.set(0,0,0);stable+=dt;
+                previous=null;headingReady=false;output(0,0,0);stable+=dt;
                 if(stable>=settle){
                     hold=0;
                     if(!leg.event.isEmpty())events.fire(leg.event);
@@ -127,8 +152,8 @@ public final class Follower {
             }
             stable=0;
             double ex=xControl.update(dx,dt),ey=yControl.update(dy,dt);
-            double x=ex+(next.x-target.x)/(.03*fullSpeed);
-            double y=ey+(next.y-target.y)/(.03*fullSpeed);
+            double x=ex+translationF*(next.x-target.x)/(.03*fullSpeed);
+            double y=ey+translationF*(next.y-target.y)/(.03*fullSpeed);
             if(adaptive&&previous!=null&&dt<.1){
                 double alpha=dt/(.07+dt);
                 vx+=alpha*((actual.x-previous.x)/dt-vx);
@@ -147,14 +172,14 @@ public final class Follower {
                     }
                     if(dist>=1&&remaining>=1){
                         double curve=ux*(ahead.y-2*target.y+behind.y)-uy*(ahead.x-2*target.x+behind.x);
-                        double normal=max(-.04,min(.04,curve*v*v*.001));
+                        double normal=max(-.04,min(.04,curve*v*v*curveGain));
                         x-=uy*normal;y+=ux*normal;
                     }
                 }
             }else{vx=vy=0;}
             previous=actual;
             double h=toRadians(actual.heading);
-            double f=x*cos(h)+y*sin(h),l=-x*sin(h)+y*cos(h),w=headingP*dh;
+            double f=x*cos(h)+y*sin(h),l=-x*sin(h)+y*cos(h),w=yaw(dh,wrap(next.heading-target.heading)/.03,dt);
             l+=(sideFactor-1)*.065*(-dx*sin(h)+dy*cos(h));
             if(sensorV!=null){
                 double volts=sensorV.getVoltage();
@@ -163,7 +188,7 @@ public final class Follower {
                 f*=correction;l*=correction;w*=correction;
             }
             double scale=max(1,(abs(f)+abs(l)+abs(w))/maxPower);
-            drive.set(f/scale,l/scale,w/scale);
+            output(f/scale,l/scale,w/scale);
             return state;
         }catch(RuntimeException e){fault=e.toString();return finish(State.FAULT);}
     }

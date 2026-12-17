@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{background:#0c0d18;color:#f5f4fe;font:16px/1.55 system-ui;margin:0 auto;padding:4vw;max-width:1100px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a,b,h1{color:#ffc058}h1,h2,p{margin:0 0 12px}h2{font-size:19px}header{margin-bottom:22px}small,section,p{color:#bdbed6}section,article{border:1px solid #303048;background:#161726;border-radius:18px;padding:20px;margin-bottom:16px}section{flex:1;min-width:132px;padding:15px}strong{display:block;color:white;font-size:23px}pre{font:14px/1.8 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#9fe8d6}button,select{color:white;background:#292a41;border:1px solid #484965;border-radius:10px;padding:10px 14px;font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#save{background:#ffc058;color:#211507;font-weight:bold}canvas{width:100%;display:block;margin:14px 0}label{display:inline-grid;width:30%;gap:6px}input{width:100%;padding:10px;border:1px solid #494a63;border-radius:8px;background:#0d0e19;color:white;font:inherit}#state{color:#8af3dc}span{color:#8af3dc}
 </style>
-<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.10 BETA</small><h1>Syrup Live</h1></div><div id="state">Connecting…</div></header>
+<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.11 BETA</small><h1>Syrup Live</h1><a href="/pilot">Pilot calibration ↗</a></div><div id="state">Connecting…</div></header>
 <article><div class="row"><h2 id="label">Waiting for a trial</h2><select id="history" aria-label="Displayed trial"><option value="">Latest trial</option></select></div>
 <div class="row"><section>Position<strong id="pos">—</strong></section><section>Velocity<strong id="vel">—</strong></section><section>Axis power¹<strong id="power">—</strong></section><section>Target error<strong id="err">—</strong></section></div>
 <span>● Measured</span> &nbsp; <b id="goal">● Target</b><canvas id="chart" width="960" height="300"></canvas>
@@ -86,6 +86,7 @@ function paint(){
  let volts=a.map(row=>row[7]).filter(v=>v>0);
  if(volts.length)$('stats').innerText+='\nBattery '+Math.min(...volts).toFixed(2)+'–'+Math.max(...volts).toFixed(2)+' V';
  if(r[9]>4)$('stats').innerText+='\nWheel vs ground '+r[8].toFixed(1)+'% · forward only';
+ if(r.length===14)$('stats').innerText+='\nWaypoint '+r[13]+' · commands\nForward '+r[10].toFixed(3)+' · left '+r[11].toFixed(3)+' · turn '+r[12].toFixed(3)+'\nGoal '+r.slice(4,7).map(x=>x.toFixed(1)).join(' / ')+'\nPose '+r.slice(1,4).map(x=>x.toFixed(1)).join(' / ');
  $('advice').textContent=max>3?'Review the largest gap. Check pose scale and reduce speed before changing gains.':'Compare repeated runs from the same start. Robot symbols show heading only.';
 }
 function halt(){clearInterval(timer9);$('play').textContent='Replay';timer9=null}
@@ -101,7 +102,7 @@ $('record').onclick=()=>download('SyrupRun.json',JSON.stringify(run));
 $('openrun').onchange=async e=>{
  try{
  let file=e.target.files[0];if(file.size>800000)throw Error();
- let d=JSON.parse(await file.text());if(!Array.isArray(d.rows)||!d.rows.length||d.rows.length>1500||!Number.isFinite(d.estimate)||typeof d.state!=='string'||!d.rows.every((r,i)=>Array.isArray(r)&&[7,10].includes(r.length)&&r.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&r[0]>=0&&(!i||r[0]>=d.rows[i-1][0])))throw Error();
+ let d=JSON.parse(await file.text());if(!Array.isArray(d.rows)||!d.rows.length||d.rows.length>1500||!Number.isFinite(d.estimate)||typeof d.state!=='string'||!d.rows.every((r,i)=>Array.isArray(r)&&[7,10,14].includes(r.length)&&r.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&r[0]>=0&&(!i||r[0]>=d.rows[i-1][0])))throw Error();
  tracking=false;halt();displayRun(d);$('filemsg').textContent='Imported recording';
  }catch{$('filemsg').textContent='Invalid recording. Choose a SyrupRun JSON file.'}
 };

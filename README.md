@@ -1,4 +1,4 @@
-# Syrup Quickstart · 0.10 beta
+# Syrup Quickstart · 0.11 beta
 
 FTC SDK 12.0.0 · Java · Pinpoint and X-roller mecanum.
 The SDK base comes from FIRST-Tech-Challenge/FtcRobotController v12.0, with unused samples removed. LICENSE covers the FIRST SDK sources. The Gradle wrapper and standard FTC public debug keystore are included in the complete starter only. Never use that shared debug key for production signing.
@@ -35,3 +35,8 @@ Keep your competition project separate. Back up your Robot Controller configurat
 Physical testing is outstanding. The example has no obstacle avoidance and no automatic mechanism control.
 Optional AutoTune after six drive runs: hold RB + D-pad right for each of six separate 8-inch trials. Clear the lane, release to cancel, wait for the score, then reposition from rest. See the live guide for scoring and limitations. Compare traces in the same browser session. Gain edits only affect downloads.
 v0.9: BaseAuto logs the latest run in memory. Save JSON from /syrup. Adaptive corrections default off. Trial gain proposals on the default hub network require Driver Station review. LB+A accepts and LB+B rejects. Release all controls before holding RB + Left for a custom 8-inch trial. All controls require a clear practice lane. No physical validation yet.
+
+
+## Pilot beta
+
+Read [Pilot instructions](https://syruppathing.com/tuning.html#pilot) before testing. Use the separate Hand pivot and Path tests TeleOps. Open http://192.168.43.1:8080/pilot on the default hub network. Results are saved locally for review and never automatically applied. Validate each change before enabling. The new cubic editor export requires this release or later. Physical validation is pending.

@@ -38,6 +38,9 @@ public final class Route {
         return curve(cx,cy,x,y,heading,Heading.LINEAR,0);
     }
     public Route curve(double cx,double cy,double x,double y,double heading,Heading mode,double mid) {
+        return segment(cx,cy,cx,cy,x,y,heading,mode,mid,false);
+    }
+    Route segment(double cx,double cy,double ex,double ey,double x,double y,double heading,Heading mode,double mid,boolean cubic){
         Pose start=samples.get(samples.size()-1), end=new Pose(x,y,heading);
         Pose control=new Pose(cx,cy,0);
         if (start.x==x && start.y==y) throw new IllegalArgumentException("Duplicate anchors");
@@ -50,10 +53,15 @@ public final class Route {
             if(mode==Heading.CUSTOM)yaw=t<.5?interpolate(start,halfway,2*t).heading:interpolate(halfway,end,2*t-1).heading;
             if(mode==Heading.TANGENT){
                 double a=u*(cx-start.x)+t*(x-cx),b=u*(cy-start.y)+t*(y-cy);
+                if(cubic){
+                    a=u*u*(cx-start.x)+2*u*t*(ex-cx)+t*t*(x-ex);
+                    b=u*u*(cy-start.y)+2*u*t*(ey-cy)+t*t*(y-ey);
+                }
                 if(a==0&&b==0){a=x-start.x;b=y-start.y;}
                 yaw=Math.toDegrees(Math.atan2(b,a));
             }
-            Pose p=new Pose(u*u*start.x+2*t*u*control.x+t*t*x,
+            Pose p=cubic?new Pose(u*u*u*start.x+3*t*u*u*cx+3*t*t*u*ex+t*t*t*x,
+                    u*u*u*start.y+3*t*u*u*cy+3*t*t*u*ey+t*t*t*y,yaw):new Pose(u*u*start.x+2*t*u*control.x+t*t*x,
                             u*u*start.y+2*t*u*control.y+t*t*y,
                             yaw);
             distances.add(length()+Math.hypot(p.x-prev.x,p.y-prev.y));

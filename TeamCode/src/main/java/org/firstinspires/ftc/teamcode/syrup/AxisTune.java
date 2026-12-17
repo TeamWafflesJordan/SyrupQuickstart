@@ -39,7 +39,7 @@ public final class AxisTune extends LinearOpMode {
                 TunePage.report=status+"\n"+result();
                 telemetry.addLine("Hold RB+A turn / RB+X left. Y resets.");telemetry.addLine(TunePage.report);telemetry.update();sleep(40);
             }
-        }finally{drive.set(0,0,0);TunePage.report="Stopped\n"+result();}
+        }finally{drive.set(0,0,0);TunePage.report="Stopped\n"+result();if(turn.n==6||strafe.n==6)TunePage.save("Axes",result());}
     }
     private String test(boolean yaw)throws InterruptedException{
         Trials group=yaw?turn:strafe;

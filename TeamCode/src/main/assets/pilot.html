@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syrup Pilot · Calibration</title>
+<style>
+*{box-sizing:border-box}body{background:#101018;color:#f6f6fb;max-width:1080px;margin:auto;padding:4vw;font:16px/1.55 system-ui}header,nav,.grid{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}a,h1,b{color:#ffc260}h1,h2{margin:0 0 8px}small,p{color:#bec0d1}article,details{background:#1b1b28;border:1px solid #38384a;padding:20px;border-radius:15px;margin:16px 0}button,input,select{font:inherit;color:white;background:#101019;border:1px solid #424355;border-radius:9px;padding:9px;max-width:100%}button,summary{cursor:pointer}button{background:#303040}button.main{background:#ffc260;color:#211704;font-weight:600}label{display:grid;gap:4px;flex:1 1 130px;font-size:14px;color:#cecede;min-width:0}input[type=checkbox],progress{accent-color:#ffbf50}progress{width:100%}pre{white-space:pre-wrap;color:#89e6d7;font:14px/1.65 monospace;overflow-wrap:anywhere}#steps label{display:block;font-size:16px;padding:13px 0;border-top:1px solid #343443}#steps input{margin-right:10px}#steps small{display:block;margin-left:24px}#gain label{flex:1 1 18%}#bench{overflow:auto}table{width:100%;font-size:13px;text-align:left;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #393949;white-space:nowrap}
+</style>
+<header><h1>Syrup Pilot</h1><nav><a href="https://syruppathing.com/setup.html">Setup</a><a id="live" href="/syrup">Live dashboard ↗</a></nav></header>
+<p id="where">On the Control Hub · 0.11 beta</p>
+<article><h2 id="title">Calibration checklist</h2><progress max="7" value="0" id="bar"></progress>
+<p>Use a clear practice field with a spotter and an operator ready to stop. Release the test controls to cancel powered trials. Wait for a complete stop before repositioning. The checklist records your review only.</p>
+<div id="steps"></div><button id="reset">Reset checklist</button></article>
+<article><h2>Calibration notebook</h2><p>Latest saved results by test. Compare dates before combining sessions. Results never apply themselves. The hub retains them in app storage until overwritten or app data is cleared.</p><pre id="result">Waiting for hub…</pre>
+<textarea id="notes" style="width:100%;padding:12px" rows="3" placeholder="Robot, pod type, field surface and observations" aria-label="Report notes"></textarea><nav><button id="report" class="main">Save report</button><button id="refresh">Refresh readings</button></nav></article>
+<details><summary>Independent PIDF settings</summary><p>Enter reviewed values. Translation F scales planned velocity divided by DRIVE_SCALE. Heading F multiplies degrees per second. Start with default I and D. Evaluate one change at a time. This generator exports a disabled override.</p><form id="gain"></form></details>
+<article><h2>Field benchmarks</h2><p>Use identical starts, targets and limits for every library. Record absolute errors measured independently at rest. Include failed attempts. Each group targets 20 trials. Recovery time is optional. Never push a moving robot.</p>
+<form id="entry"><div class="grid"><label>Library<select id="lib"><option>Syrup</option><option>Pedro</option><option>Road Runner</option></select></label><label>Route<select id="path"><option>Straight 12</option><option>Strafe 12</option><option>Curve 12</option><option>Recovery</option></select></label><label>Result<select id="outcome"><option>Completed</option><option>Failed</option></select></label></div>
+<div id="metrics" class="grid"></div><br><button class="main">Record trial</button></form><div id="bench"></div><nav><button id="undo">Undo last</button><button id="csv">Save CSV</button><button id="clear">Clear trials</button></nav><small id="storage">Stored in this browser only. Download records before changing devices.</small></article>
+<script>
+const remote=false,$=id=>document.getElementById(id),key='syrup-pilot-11';
+let trials=[],checked=[];
+try{let data=JSON.parse(localStorage.getItem(key)||'{}');trials=data.trials||[];checked=data.checked||[];$('notes').value=data.notes||''}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify({trials,checked,notes:$('notes').value}))}catch{$('storage').textContent='Browser storage unavailable. Save your report now.'}}
+function download(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+let guide=[
+['Hardware','Back up TeamCode. Configure Pinpoint, motor names and pod type. Leave CHECKED false.'],
+['Motor directions','Secure the robot on stands. In Wheel check, turn each wheel forward by hand and verify the proposed mapping.'],
+['Pod offsets','Verify Pose check signs and scale. Run Hand pivot. Mark the tracking center on the floor. Tap A, rotate the chassis by hand 180° left about that point, then tap A. Repeat to the right. Compare against physical measurements. Enter reviewed offsets in mm and verify again.'],
+['Drive and braking','After verification, enable CHECKED and rebuild. In Syrup Tune run RB+A forward and RB+X left three times each. Stop the OpMode to save a consistent set. Review MotionLimits.java in Live before rebuilding.'],
+['Feedback','Use Syrup Tune for forward comparisons and Axis Tune for heading and strafe. Six trials per comparison. Stop after each session. Review the scores and settings.'],
+['Path tracking','In Path tests hold RB+A for 12 inches forward or RB+X for 12 inches left. RB+Up follows a bend ending 12 inches forward and 12 left. Repeat the curve six times from the same mark to compare correction.'],
+['Accuracy','Compare the dashboard replay against external measurements. Record the trials below, then export your report.']
+];
+function checklist(){
+ $('steps').innerHTML=guide.map(([name,tip],i)=>'<label><input type="checkbox" '+(checked[i]?'checked':'')+'>'+name+'<small>'+tip+'</small></label>').join('');
+ $('steps').querySelectorAll('input').forEach((el,i)=>el.onchange=()=>{checked[i]=el.checked;progress();save()});progress()
+}
+function progress(){let n=checked.filter(Boolean).length;$('bar').value=n;$('title').textContent='Calibration · '+n+' / 7 reviewed'}
+$('notes').oninput=save;$('reset').onclick=()=>{checked=[];checklist();save()};checklist();
+async function refresh(){
+ if(remote){$('live').href='live.html';$('where').textContent='Practice planner · Open http://192.168.43.1:8080/pilot on the robot network for saved measurements.';$('refresh').hidden=true;$('result').textContent='Offline planner · No hub readings';return}
+ try{let r=await fetch('/syrup-results',{cache:'no-store'});if(!r.ok)throw Error();$('result').textContent=(await r.text())||'No saved results yet.'}catch{$('result').textContent='Hub offline. Reconnect and refresh.'}
+}
+$('refresh').onclick=refresh;refresh();
+let spec=[['Translation',[.065,0,0,1],[.2,.05,.02,1.5]],['Heading',[.013,0,0,0],[.025,.005,.01,.01]],['Curve',[.001],[.004]]];
+for(let [name,base,max] of spec)$('gain').insertAdjacentHTML('beforeend','<p>'+name+'</p><div class="grid">'+base.map((v,i)=>'<label>'+('PIDF'[i]&&name!=='Curve'?'PIDF'[i]:'Gain')+'<input type="number" required step="any" min="'+(i||name==='Curve'?0:name==='Heading' ? .003:.000001)+'" max="'+max[i]+'" value="'+v+'"></label>').join('')+'</div>');
+$('gain').insertAdjacentHTML('beforeend','<br><button>Save PilotGains.java</button>');
+$('gain').onsubmit=e=>{e.preventDefault();let v=Array.from($('gain').querySelectorAll('input'),i=>i.valueAsNumber);download('PilotGains.java','package org.firstinspires.ftc.teamcode.syrup;\nimport syrup.Follower;\npublic final class PilotGains {\n    public static final boolean ENABLED=false;\n    public static void apply(Follower f){\n        if(!ENABLED)return;\n        f.translationPIDF('+v.slice(0,4)+');\n        f.headingPIDF('+v.slice(4,8)+');\n        f.centripetal('+v[8]+');\n    }\n}\n')};
+$('metrics').innerHTML=['Error (in)','Heading error (°)','Elapsed (s)','Voltage (V)','Recovery (s)'].map((s,i)=>'<label>'+s+'<input type="number" min="'+[0,0,.01,1,0][i]+'" max="'+[200,180,600,20,600][i]+'" step="any" '+(i===4?'':'required')+'></label>').join('');
+let fields=Array.from($('metrics').querySelectorAll('input'));
+$('outcome').onchange=()=>fields.forEach((el,i)=>el.required=i<4&&$('outcome').value==='Completed');
+$('entry').onsubmit=e=>{e.preventDefault();trials.push([$('lib').value,$('path').value,$('outcome').value,...fields.map(el=>el.value===''?null:el.valueAsNumber)]);fields.forEach(el=>el.value='');render()};
+const mean=a=>a.reduce((v,n)=>v+n,0)/a.length;
+function render(){
+ let table=document.createElement('table');
+ for(let row of [['Route','Finished','Mean in','SD in','Mean °','Time s','Recovery s','Low/high V error (in)']]){
+ let tr=table.insertRow();row.forEach(s=>tr.insertCell().textContent=s)}
+ for(let group of new Set(trials.map(t=>t[0]+' · '+t[1]))){
+ let all=trials.filter(t=>t[0]+' · '+t[1]===group),ok=all.filter(t=>t[2]==='Completed'),x=ok.map(t=>t[3]),tr=table.insertRow();
+ function avg(i,rows=ok){let v=rows.map(t=>t[i]).filter(Number.isFinite);return v.length?mean(v).toFixed(2):'—'}
+ let sd=x.length>1?Math.sqrt(x.reduce((n,v)=>n+(v-mean(x))**2,0)/(x.length-1)).toFixed(2):'—';
+ [group,ok.length+'/'+all.length+' of 20',avg(3),sd,avg(4),avg(5),avg(7),avg(3,ok.filter(t=>t[6]<12))+' / '+avg(3,ok.filter(t=>t[6]>=12))].forEach(v=>tr.insertCell().textContent=v)
+ }
+ $('bench').replaceChildren(table);$('undo').disabled=$('csv').disabled=!trials.length;save()
+}
+const csv=()=>['library,route,result,error_in,heading_deg,seconds,volts,recovery_seconds',...trials.map(row=>row.join(','))].join('\n');
+$('undo').onclick=()=>{trials.pop();render()};$('clear').onclick=()=>{if(confirm('Remove all benchmark rows from this browser?')){trials=[];render()}};
+$('csv').onclick=()=>download('SyrupTrials.csv',csv());
+$('report').onclick=()=>download('SyrupPilot.txt',[new Date().toISOString(),$('notes').value,...guide.map(([name],i)=>(checked[i]?'Reviewed ':'Pending ')+name),$('result').textContent,$('bench').innerText,'Voltage split below 12 V / at least 12 V. Stats use completed runs only.',csv()].join('\n'));
+render();
+</script></html>
