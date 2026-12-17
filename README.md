@@ -1,0 +1,37 @@
+# Syrup Quickstart · 0.10 beta
+
+FTC SDK 12.0.0 · Java · Pinpoint and X-roller mecanum.
+The SDK base comes from FIRST-Tech-Challenge/FtcRobotController v12.0, with unused samples removed. LICENSE covers the FIRST SDK sources. The Gradle wrapper and standard FTC public debug keystore are included in the complete starter only. Never use that shared debug key for production signing.
+
+## Clone into Android Studio
+
+From the welcome screen choose **Clone Repository** or **Get from VCS**. From an open project use **File → New → Project from Version Control**. Choose Git, paste the URL below, choose a new directory and click **Clone**.
+
+```text
+https://github.com/TeamWafflesJordan/SyrupQuickstart.git
+```
+
+Alternatively, run these commands in a terminal from the folder where you keep projects.
+
+```sh
+git clone https://github.com/TeamWafflesJordan/SyrupQuickstart.git
+cd SyrupQuickstart
+```
+
+Open the folder containing settings.gradle. Use Gradle JDK 17 or 21 and Android SDK Platform 30. Let Gradle sync with internet access. Build with `./gradlew :TeamCode:assembleDebug` on macOS or Linux, or `.\gradlew.bat :TeamCode:assembleDebug` in Windows PowerShell.
+
+[Setup guide](https://syruppathing.com/setup.html) · [Visualizer](https://syruppathing.com/editor) · [Library and issue tracker](https://github.com/TeamWafflesJordan/SyrupPathing)
+
+Keep your competition project separate. Back up your Robot Controller configuration before deploying. A clone is a snapshot. Review upstream changes before merging them into customized TeamCode.
+
+## Setup
+
+1. Keep the robot stationary during initialization. Replace the sample RobotConfig.java under TeamCode/src/main/java/org/firstinspires/ftc/teamcode/syrup using https://syruppathing.com/setup.html or edit its device names, motor reversals, pod type, signed offsets in mm and encoder directions. Keep CHECKED=false.
+2. Verify forward, left and CCW readings and scale using Syrup • Pose check. Verify motor directions with a separate raised-wheel test. Only after verification, set CHECKED=true and rebuild.
+3. Use Syrup Tune in a clear practice area with an operator ready to stop. See https://syruppathing.com/tuning.html. The local hub page is at http://192.168.43.1:8080/syrup on the usual Control Hub network. Release controls to arm. Hold RB + A for forward or RB + X for left. Release to cancel. Keep clear while the robot brakes. Each run commands 25% power for about 0.95 s. Wait for the result, then return the robot by hand. Three accepted runs per axis are required. Press Y without RB to clear all readings.
+4. Review the downloaded MotionLimits.java and replace the one beside RobotConfig.java. DRIVE_SCALE extrapolates from a constant power test. It is not a verified maximum. The tuner assumes constant acceleration, steady cruise and braking to rest within 0.6 s. Optional RB + D-pad Up measures CCW rotation at 18%, Down ramps forward up to 20% to estimate breakaway. Repeat each three times with clearance. Check the live guide before testing. Translation PID suggestions and bounded voltage compensation are opt-in via USE_PID and USE_VOLTAGE. Keep both disabled until reviewed. Replace the matching FirstAuto and MotionLimits together when upgrading. Validate behavior at low speed.
+5. FirstAuto is disabled. Review the 12-inch plan before removing @Disabled. Verify the start pose and clearance. Use the SDK stop control if movement is unexpected. For visualizer routes replace TeamCode/src/main/java/syrup/AutoPlans.java and return AutoPlans.auto1() from plan(). The export uses editor settings, so keep its constraints within tested limits. Review and implement each mechanism event in onMarker and stopSubsystems. Full reference at https://syruppathing.com/docs.html.
+
+Physical testing is outstanding. The example has no obstacle avoidance and no automatic mechanism control.
+Optional AutoTune after six drive runs: hold RB + D-pad right for each of six separate 8-inch trials. Clear the lane, release to cancel, wait for the score, then reposition from rest. See the live guide for scoring and limitations. Compare traces in the same browser session. Gain edits only affect downloads.
+v0.9: BaseAuto logs the latest run in memory. Save JSON from /syrup. Adaptive corrections default off. Trial gain proposals on the default hub network require Driver Station review. LB+A accepts and LB+B rejects. Release all controls before holding RB + Left for a custom 8-inch trial. All controls require a clear practice lane. No physical validation yet.

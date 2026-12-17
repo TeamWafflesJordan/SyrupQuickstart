@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syrup Live · AutoTune</title>
+<style>
+*{box-sizing:border-box}body{background:#0c0d18;color:#f5f4fe;font:16px/1.55 system-ui;margin:0 auto;padding:4vw;max-width:1100px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a,b,h1{color:#ffc058}h1,h2,p{margin:0 0 12px}h2{font-size:19px}header{margin-bottom:22px}small,section,p{color:#bdbed6}section,article{border:1px solid #303048;background:#161726;border-radius:18px;padding:20px;margin-bottom:16px}section{flex:1;min-width:132px;padding:15px}strong{display:block;color:white;font-size:23px}pre{font:14px/1.8 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#9fe8d6}button,select{color:white;background:#292a41;border:1px solid #484965;border-radius:10px;padding:10px 14px;font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#save{background:#ffc058;color:#211507;font-weight:bold}canvas{width:100%;display:block;margin:14px 0}label{display:inline-grid;width:30%;gap:6px}input{width:100%;padding:10px;border:1px solid #494a63;border-radius:8px;background:#0d0e19;color:white;font:inherit}#state{color:#8af3dc}span{color:#8af3dc}
+</style>
+<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.10 BETA</small><h1>Syrup Live</h1></div><div id="state">Connecting…</div></header>
+<article><div class="row"><h2 id="label">Waiting for a trial</h2><select id="history" aria-label="Displayed trial"><option value="">Latest trial</option></select></div>
+<div class="row"><section>Position<strong id="pos">—</strong></section><section>Velocity<strong id="vel">—</strong></section><section>Axis power¹<strong id="power">—</strong></section><section>Target error<strong id="err">—</strong></section></div>
+<span>● Measured</span> &nbsp; <b id="goal">● Target</b><canvas id="chart" width="960" height="300"></canvas>
+<nav><small>Elapsed seconds · ¹Command on the tested axis</small><button id="csv" disabled>Export trace CSV</button></nav></article>
+<article><h2>AutoTune</h2><p><b>Axis Tune only</b> · Hold RB + A for a 25° left turn or RB + X for a 6-inch left strafe. Repeat each six times. Copy the chosen values to FirstAuto. The following controls apply to Syrup Tune only.</p><p>First collect three forward and three strafe runs. Then hold RB + D-pad right for one 8-inch trial. Repeat six times from the same starting point. Lower scores are better. Keep the lane clear and release to abort.</p><pre id="report">Waiting for Syrup Tune…</pre></article>
+<article><h2>Review gains</h2><p>Send trial gains to the Driver Station for review, or save them in the Java file. PID and voltage correction start disabled.</p>
+<form id="gains"><div class="row"><label>KP<input required type="number" min=".000001" max=".2" step="any" id="kp"></label><label>KI<input required type="number" min="0" max=".05" step="any" id="ki"></label><label>KD<input required type="number" min="0" max=".02" step="any" id="kd"></label></div><br>
+<nav><button type="button" id="reset">Use suggestion</button><button id="save" disabled>Download MotionLimits.java</button></nav></form><br><button id="queue">Propose trial gains</button> <small id="review">Requires driver approval. Custom trials never change autonomous defaults.</small></article>
+<article><div class="row"><h2>Field replay</h2><span id="runstate">Waiting for autonomous</span></div>
+<div class="row"><div style="flex:2;min-width:230px"><canvas style="max-width:480px;margin:auto" id="map" width="600" height="600"></canvas></div><section style="flex:1"><span>● Measured</span> · <b>● Target</b><p id="stats">Run a BaseAuto route or import a recording.</p><small id="advice"></small></section></div>
+<input type="range" id="playhead" aria-label="Playback time" min="0" max="0" value="0"><nav><button id="play">Replay</button><button id="follow">Latest</button><button id="record" disabled>Save run</button><label style="width:auto">Open JSON<input id="openrun" type="file" accept=".json"></label></nav><small id="filemsg">Centered field · inches · counterclockwise degrees</small></article>
+<article><h2>Gamepad controls</h2><p>Start from rest in a clear practice area with a spotter. Hold RB with A for forward, X for left, D-pad up for rotation or down for breakaway. Release to stop. Wait for results before repositioning. Release all controls between runs. Y clears robot readings.</p><a href="https://syruppathing.com/tuning.html">Read the tuning guide ↗</a></article>
+<script>
+const $=id=>document.getElementById(id), demo=false, ctx=$('chart').getContext('2d');
+let latest,shown,params={},signature='',traces=[],historyBox=$('history');
+function draw(data){
+ shown=data;let a=data.rows,n=a.length,auto=data.label.startsWith('AutoTune'),unit=(data.label==='Turn'||data.label.includes('Heading'))?'°':' in';
+ $('goal').hidden=!auto;$('csv').disabled=!n;$('label').textContent=data.label+' · '+n+' samples';
+ ctx.clearRect(0,0,960,300);
+ let low=Math.min(-.2,...a.map(r=>r[1])),high=Math.max(auto?9:1,...a.map(r=>r[1]))*1.05,end=Math.max(1000,a.at(-1)?.[0]||0);
+ const y=v=>252-230*(v-low)/(high-low),x=t=>80+850*t/end;
+ ctx.font='20px system-ui';ctx.fillStyle='#bdbed6';
+ for(let i=0;i<=4;i++){let v=low+(high-low)*i/4;ctx.fillText(v.toFixed(1),6,y(v)+6);ctx.fillRect(80,y(v),850,0.5);ctx.fillText((end*i/4000).toFixed(2),x(end*i/4)-20,286)}
+ for(let k of auto?[2,1]:[1]){ctx.beginPath();ctx.strokeStyle=k===1?'#8af3dc':'#ffc058';ctx.lineWidth=4;a.forEach(r=>ctx.lineTo(x(r[0]),y(r[k])));ctx.stroke()}
+ let r=a.at(-1),b=a[Math.max(0,n-5)];
+ $('pos').textContent=n?r[1].toFixed(2)+unit:'—';$('power').textContent=n?(100*r[3]).toFixed(0)+'%':'—';
+ $('vel').textContent=n>1?((r[1]-b[1])*1000/(r[0]-b[0])).toFixed(1)+unit+'/s':'—';
+ $('err').textContent=n&&auto?(r[2]-r[1]).toFixed(2)+unit:'—';
+}
+function refresh(data,text){
+ if(data.label==='Idle'&&latest?.label!=='Idle'){historyBox.length=1;historyBox.value='';traces=[]}
+ if(latest&&latest.id!==data.id&&latest.rows.length&&data.label!=='Idle'){
+ traces.push(latest);historyBox.add(new Option(traces.length+' · '+latest.label,traces.length))}
+ latest=data;if(!historyBox.value)draw(latest);
+ $('report').textContent=text;
+ params=Object.fromEntries([...text.matchAll(/(SPEED|ACCEL|BRAKE|DRIVE_SCALE|REF_VOLTS|KP|KI|KD) ([0-9.]+)/g)].map(m=>[m[1],m[2]]));
+ let key=JSON.stringify(params);if(signature!==key){signature=key;resetGains()}
+ $('save').disabled=demo||Object.keys(params).length!==8;
+}
+function resetGains(){for(let id of ['kp','ki','kd'])$(id).value=params[id.toUpperCase()]||''}
+$('reset').onclick=resetGains;historyBox.onchange=()=>draw(traces[+historyBox.value-1]||latest);
+function download(name,value){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([value],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+$('csv').onclick=()=>download((demo?'demo-':'')+shown.label+'.csv','ms,position_'+((shown.label==='Turn'||shown.label.includes('Heading'))?'deg':'in')+',target_or_0,command\n'+shown.rows.map(r=>r.join(',')).join('\n'));
+$('gains').onsubmit=e=>{e.preventDefault();if($('save').disabled)return;
+ let values={...params};for(let id of ['kp','ki','kd'])values[id.toUpperCase()]=String($(id).valueAsNumber);
+ download('MotionLimits.java','package org.firstinspires.ftc.teamcode.syrup;\npublic final class MotionLimits {\n    public static final boolean USE_PID=false, USE_VOLTAGE=false;\n'+Object.entries(values).map(([k,v])=>'    public static final double '+k+' = '+v+';').join('\n')+'\n}\n')};
+async function poll(){
+ try{
+ let [trace,report]=await Promise.all(['/syrup-trace','/syrup-data'].map(path=>fetch(path,{cache:'no-store',signal:AbortSignal.timeout(1800)})));
+ if(!trace.ok||!report.ok)throw Error();
+ refresh(await trace.json(),await report.text());$('state').textContent='● Hub connected';
+ }catch{$('state').textContent='Disconnected · last readings';$('save').disabled=true}
+ setTimeout(poll,160)
+}
+if(demo){
+ $('state').textContent='SIMULATION · No robot connected';$('save').textContent='Demo · Java export disabled';
+ let rows=[],run=0;let timer=setInterval(()=>{
+ if(rows.length===81){rows=[];run++}
+ let t=rows.length/80,target=8*t*t*(3-2*t),actual=target-(run%2?.32:.72)*Math.sin(4*t);
+ rows.push([rows.length*30,actual,target,.2*Math.sin(Math.PI*t)]);
+ refresh({id:run,label:'AutoTune '+(run%2?'B':'A'),rows},'Illustrative run · simulated values only\nKP 0.05   KI 0.0   KD 0.0015');
+ if(run>=1&&rows.length===81)clearInterval(timer);
+ },50)
+}else poll()
+let run=null,tracking=true,timer9=null,latestRun;
+const scrub=$('playhead'),map=$('map').getContext('2d');
+function paint(){
+ map.fillStyle='#10111b';map.fillRect(0,0,600,600);
+ map.fillStyle='#32344b';for(let i=0;i<=600;i+=100){map.fillRect(i,0,2,600);map.fillRect(0,i,600,2)}
+ if(!run?.rows.length)return;
+ let a=run.rows,n=+scrub.value,r=a[n],s=600/141.5,x=v=>300+v*s,y=v=>300-v*s;
+ for(let k of [4,1]){
+ map.strokeStyle=k===1?'#8af3dc':'#ffc058';map.lineWidth=5;map.beginPath();
+ for(let i=0;i<=n;i++)map.lineTo(x(a[i][k]),y(a[i][k+1]));map.stroke();
+ map.save();map.translate(x(r[k]),y(r[k+1]));map.rotate(-r[k+2]*Math.PI/180);
+ map.strokeRect(-19,-19,38,38);map.beginPath();map.moveTo(0,0);map.lineTo(32,0);map.stroke();map.restore()
+ }
+ let errors=a.map(p=>Math.hypot(p[1]-p[4],p[2]-p[5])),heading=a.map(p=>Math.abs(((p[3]-p[6])%360+540)%360-180)),max=Math.max(...errors);
+ $('runstate').textContent=run.state+' · '+(r[0]/1000).toFixed(2)+' s';
+ $('stats').innerText='Here '+errors[n].toFixed(2)+' in · '+heading[n].toFixed(1)+'°\nRun average '+(errors.reduce((v,w)=>v+w,0)/a.length).toFixed(2)+' in\nPeak '+max.toFixed(2)+' in at '+(a[errors.indexOf(max)][0]/1000).toFixed(2)+' s\nMax heading error '+Math.max(...heading).toFixed(1)+'°\nRecorded '+(a.at(-1)[0]/1000).toFixed(2)+' s · plan '+run.estimate.toFixed(2)+' s';
+ let volts=a.map(row=>row[7]).filter(v=>v>0);
+ if(volts.length)$('stats').innerText+='\nBattery '+Math.min(...volts).toFixed(2)+'–'+Math.max(...volts).toFixed(2)+' V';
+ if(r[9]>4)$('stats').innerText+='\nWheel vs ground '+r[8].toFixed(1)+'% · forward only';
+ $('advice').textContent=max>3?'Review the largest gap. Check pose scale and reduce speed before changing gains.':'Compare repeated runs from the same start. Robot symbols show heading only.';
+}
+function halt(){clearInterval(timer9);$('play').textContent='Replay';timer9=null}
+function displayRun(data){if(!data?.rows.length)return;run=data;scrub.max=data.rows.length-1;scrub.value=scrub.max;$('record').disabled=false;paint()}
+scrub.oninput=()=>{tracking=false;halt();paint()};
+$('play').onclick=()=>{
+ if(timer9){halt();return}if(!run)return;
+ tracking=false;scrub.value=0;paint();$('play').textContent='Pause';let start=performance.now();
+ timer9=setInterval(()=>{let i=+scrub.value;while(i<run.rows.length-1&&run.rows[i+1][0]<=performance.now()-start)i++;scrub.value=i;paint();if(i===run.rows.length-1)halt()},30)
+};
+$('follow').onclick=()=>{halt();tracking=true;displayRun(latestRun)};
+$('record').onclick=()=>download('SyrupRun.json',JSON.stringify(run));
+$('openrun').onchange=async e=>{
+ try{
+ let file=e.target.files[0];if(file.size>800000)throw Error();
+ let d=JSON.parse(await file.text());if(!Array.isArray(d.rows)||!d.rows.length||d.rows.length>1500||!Number.isFinite(d.estimate)||typeof d.state!=='string'||!d.rows.every((r,i)=>Array.isArray(r)&&[7,10].includes(r.length)&&r.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&r[0]>=0&&(!i||r[0]>=d.rows[i-1][0])))throw Error();
+ tracking=false;halt();displayRun(d);$('filemsg').textContent='Imported recording';
+ }catch{$('filemsg').textContent='Invalid recording. Choose a SyrupRun JSON file.'}
+};
+async function fieldPoll(){
+ try{latestRun=await (await fetch('/syrup-field',{cache:'no-store',signal:AbortSignal.timeout(2000)})).json();if(tracking)displayRun(latestRun)}
+ catch{if(tracking)$('runstate').textContent='Field offline · last recording'}
+ setTimeout(fieldPoll,420)
+}
+paint();
+if(demo){
+ latestRun={state:'SIMULATED',estimate:5,rows:Array.from({length:111},(_,i)=>{
+ let t=i/110,x=90*t-45,y=34*Math.sin(Math.PI*t)-16,h=Math.atan2(34*Math.PI*Math.cos(Math.PI*t),90)*180/Math.PI;
+ return [50*i,x-1.6*Math.sin(4*t),y-2*Math.sin(8*t),h+3*Math.sin(7*t),x,y,h]})};
+ displayRun(latestRun)
+}else fieldPoll();
+$('queue').disabled=demo;
+$('queue').onclick=async()=>{
+ let msg=$('review');
+ try{
+ let [p,i,d]=['kp','ki','kd'].map(id=>$(id).valueAsNumber);
+ if(!(p>=.005&&p<=.09&&i>=0&&i<=.01&&d>=0&&d<=.01)){msg.textContent='Trial limits · P 0.005–0.09, I and D 0–0.01';return}
+ let token=await (await fetch('/syrup-review',{cache:'no-store'})).text();
+ if(!token)throw Error();
+ let reply=await fetch('/syrup-review?'+new URLSearchParams({p,i,d}),{method:'POST',headers:{'X-Syrup-Review':token}});
+ if(await reply.text()!=='queued')throw Error();
+ msg.textContent='Check the Driver Station. LB + A accepts and LB + B rejects. Release all buttons before holding RB + Left for a trial.';
+ }catch{msg.textContent='Check Syrup Tune is running at 192.168.43.1:8080 and clear any pending proposal.'}
+};
+</script></html>
