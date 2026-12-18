@@ -3,13 +3,31 @@
 *{box-sizing:border-box}body{background:#101018;color:#f6f6fb;max-width:1080px;margin:auto;padding:4vw;font:16px/1.55 system-ui}header,nav,.grid{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}a,h1,b{color:#ffc260}h1,h2{margin:0 0 8px}small,p{color:#bec0d1}article,details{background:#1b1b28;border:1px solid #38384a;padding:20px;border-radius:15px;margin:16px 0}button,input,select{font:inherit;color:white;background:#101019;border:1px solid #424355;border-radius:9px;padding:9px;max-width:100%}button,summary{cursor:pointer}button{background:#303040}button.main{background:#ffc260;color:#211704;font-weight:600}label{display:grid;gap:4px;flex:1 1 130px;font-size:14px;color:#cecede;min-width:0}input[type=checkbox],progress{accent-color:#ffbf50}progress{width:100%}pre{white-space:pre-wrap;color:#89e6d7;font:14px/1.65 monospace;overflow-wrap:anywhere}#steps label{display:block;font-size:16px;padding:13px 0;border-top:1px solid #343443}#steps input{margin-right:10px}#steps small{display:block;margin-left:24px}#gain label{flex:1 1 18%}#bench{overflow:auto}table{width:100%;font-size:13px;text-align:left;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #393949;white-space:nowrap}
 </style>
 <header><h1>Syrup Pilot</h1><nav><a href="https://syruppathing.com/setup.html">Setup</a><a id="live" href="/syrup">Live dashboard ↗</a></nav></header>
-<p id="where">On the Control Hub · 0.11 beta</p>
+<p id="where">On the Control Hub · 0.12 beta</p>
+<article><h2>01 &nbsp; Build your robot profile</h2>
+<p>Mecanum · goBILDA Pinpoint · two pods. Match names to the Control Hub configuration. Reverse means the corresponding motor or encoder reads in the opposite direction.</p>
+<form id="profile12"><div class="grid" id="names12"></div>
+<label>Pod type <select name="pod"><option value="bar">4-Bar</option><option value="swing">Swingarm</option></select></label>
+<div class="grid" id="offsets12"></div><button>Download RobotConfig.java</button>
+<p>Place generated files in TeamCode/src/main/java/org/firstinspires/ftc/teamcode/syrup. CHECKED stays false. Review the wheel and pose checks below before enabling movement. After changing hardware repeat the checks.</p>
+<details><summary>02 &nbsp; Enter measured motion limits</summary><p>Use conservative caps based on repeated Syrup Tune trials. Drive scale is measured full-power forward speed. These values apply to FirstAuto. Editor routes carry their own limits.</p><div class="grid" id="limits12"></div><button type="button" id="motion12">Download MotionLimits.java</button></details></form>
+<output id="profilemsg"></output></article>
 <article><h2 id="title">Calibration checklist</h2><progress max="7" value="0" id="bar"></progress>
 <p>Use a clear practice field with a spotter and an operator ready to stop. Release the test controls to cancel powered trials. Wait for a complete stop before repositioning. The checklist records your review only.</p>
 <div id="steps"></div><button id="reset">Reset checklist</button></article>
 <article><h2>Calibration notebook</h2><p>Latest saved results by test. Compare dates before combining sessions. Results never apply themselves. The hub retains them in app storage until overwritten or app data is cleared.</p><pre id="result">Waiting for hub…</pre>
 <textarea id="notes" style="width:100%;padding:12px" rows="3" placeholder="Robot, pod type, field surface and observations" aria-label="Report notes"></textarea><nav><button id="report" class="main">Save report</button><button id="refresh">Refresh readings</button></nav></article>
 <details><summary>Independent PIDF settings</summary><p>Enter reviewed values. Translation F scales planned velocity divided by DRIVE_SCALE. Heading F multiplies degrees per second. Start with default I and D. Evaluate one change at a time. This generator exports a disabled override.</p><form id="gain"></form></details>
+<article><h2>03 &nbsp; Verify on the field</h2>
+<p>Run Path tests from a marked start. Measure actual travel with a ruler and heading change independently. Enter three forward and three left trials. Both should travel 12 in with zero cross-track displacement or heading change. Set your own tolerances.</p>
+<form id="verify12"><div class="grid"><label>Test <select name="axis"><option>Forward</option><option>Left</option></select></label>
+<label>Position ± in <input name="tol" id="tol12" type="number" required min=".01" max="12" step="any"></label>
+<label>Heading ± ° <input name="yaw" id="yaw12" type="number" required min=".01" max="180" step="any"></label></div><br>
+<div class="grid"><label>Along · in <input type="number" name="along" required min="-144" max="144" step="any"></label>
+<label>Across · in <input type="number" name="cross" required min="-144" max="144" step="any"></label>
+<label>Turn · ° <input type="number" name="angle" required min="-180" max="180" step="any"></label></div>
+<br><button>Log measurement</button> <button type="button" id="back12">Undo last</button></form>
+<p style="white-space:pre-line" id="review12"></p><small style="white-space:pre-line" id="last12"></small></article>
 <article><h2>Field benchmarks</h2><p>Use identical starts, targets and limits for every library. Record absolute errors measured independently at rest. Include failed attempts. Each group targets 20 trials. Recovery time is optional. Never push a moving robot.</p>
 <form id="entry"><div class="grid"><label>Library<select id="lib"><option>Syrup</option><option>Pedro</option><option>Road Runner</option></select></label><label>Route<select id="path"><option>Straight 12</option><option>Strafe 12</option><option>Curve 12</option><option>Recovery</option></select></label><label>Result<select id="outcome"><option>Completed</option><option>Failed</option></select></label></div>
 <div id="metrics" class="grid"></div><br><button class="main">Record trial</button></form><div id="bench"></div><nav><button id="undo">Undo last</button><button id="csv">Save CSV</button><button id="clear">Clear trials</button></nav><small id="storage">Stored in this browser only. Download records before changing devices.</small></article>
@@ -63,6 +81,55 @@ function render(){
 const csv=()=>['library,route,result,error_in,heading_deg,seconds,volts,recovery_seconds',...trials.map(row=>row.join(','))].join('\n');
 $('undo').onclick=()=>{trials.pop();render()};$('clear').onclick=()=>{if(confirm('Remove all benchmark rows from this browser?')){trials=[];render()}};
 $('csv').onclick=()=>download('SyrupTrials.csv',csv());
-$('report').onclick=()=>download('SyrupPilot.txt',[new Date().toISOString(),$('notes').value,...guide.map(([name],i)=>(checked[i]?'Reviewed ':'Pending ')+name),$('result').textContent,$('bench').innerText,'Voltage split below 12 V / at least 12 V. Stats use completed runs only.',csv()].join('\n'));
+$('report').onclick=()=>download('SyrupPilot.txt',[new Date().toISOString(),$('notes').value,...guide.map(([name],i)=>(checked[i]?'Reviewed ':'Pending ')+name),$('result').textContent,$('review12').textContent,JSON.stringify(tests12),JSON.stringify(values12()),$('bench').innerText,'Voltage split below 12 V / at least 12 V. Stats use completed runs only.',csv()].join('\n'));
 render();
+function robot12(d){
+ let names=['fl','fr','bl','br','pin'].map(k=>d[k]);
+ if(new Set(names).size!==5||names.some(s=>typeof s!=='string'||!/^[a-zA-Z0-9 _.\-]{1,48}$/.test(s)||s.trim()!==s))throw Error('Use five unique names with no outer spaces.');
+ for(let k of ['x','y'])if(!String(d[k]).trim()||!(Math.abs(+d[k])<=400))throw Error('Enter both offsets in mm.');
+ return "package org.firstinspires.ftc.teamcode.syrup;\n\nimport com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;\nimport com.qualcomm.robotcore.hardware.*;\nimport org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;\n\n/** Replace the example values with your Control Hub configuration. */\npublic final class RobotConfig {\n    public static final boolean CHECKED=false;\n    public static final String[] MOTORS={\"frontLeft\",\"frontRight\",\"backLeft\",\"backRight\"};\n    public static final boolean[] REVERSE={true,false,true,false};\n    public static final String PINPOINT=\"pinpoint\";\n    public static final double X_OFFSET_MM=0, Y_OFFSET_MM=0;\n    public static final boolean REVERSE_X=false, REVERSE_Y=false, FOUR_BAR=true;\n\n    public static GoBildaPinpointDriver board(HardwareMap hw){\n        GoBildaPinpointDriver p=hw.get(GoBildaPinpointDriver.class,PINPOINT);\n        p.setOffsets(X_OFFSET_MM,Y_OFFSET_MM,DistanceUnit.MM);\n        p.setEncoderResolution(FOUR_BAR?GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD:GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);\n        p.setEncoderDirections(direction(REVERSE_X),direction(REVERSE_Y));\n        p.resetPosAndIMU();\n        return p;\n    }\n    private static GoBildaPinpointDriver.EncoderDirection direction(boolean reverse){\n        return reverse?GoBildaPinpointDriver.EncoderDirection.REVERSED:GoBildaPinpointDriver.EncoderDirection.FORWARD;\n    }\n    public static DcMotor[] motors(HardwareMap hw){\n        if(!CHECKED)throw new IllegalStateException(\"Verify RobotConfig before enabling movement\");\n        DcMotor[] m=new DcMotor[4];\n        for(int i=0;i<4;i++){\n            m[i]=hw.get(DcMotor.class,MOTORS[i]);\n            m[i].setPower(0);\n            for(int j=0;j<i;j++)if(m[i]==m[j])throw new IllegalArgumentException(\"Duplicate motor\");\n            m[i].setDirection(REVERSE[i]?DcMotorSimple.Direction.REVERSE:DcMotorSimple.Direction.FORWARD);\n            m[i].setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);\n            m[i].setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);\n        }\n        return m;\n    }\n}\n".replace('{"frontLeft","frontRight","backLeft","backRight"}','{'+names.slice(0,4).map(v=>JSON.stringify(v)).join(',')+'}')
+ .replace('{true,false,true,false}','{'+['fl','fr','bl','br'].map(k=>!!d['rev'+k]).join(',')+'}')
+ .replace('PINPOINT="pinpoint"','PINPOINT='+JSON.stringify(d.pin))
+ .replace('X_OFFSET_MM=0, Y_OFFSET_MM=0','X_OFFSET_MM='+(+d.x)+', Y_OFFSET_MM='+(+d.y))
+ .replace('REVERSE_X=false, REVERSE_Y=false, FOUR_BAR=true','REVERSE_X='+!!d.revx+', REVERSE_Y='+!!d.revy+', FOUR_BAR='+(d.pod==='bar'))
+}
+function motion12(d){
+ let [s,a,b,v]=['speed','acc','brake','scale'].map(k=>+d[k]);
+ if(!(s>0&&a>0&&b>0&&v>0&&s<=v&&Math.max(a,b,v)<=300))throw Error('Enter positive limits up to 300. Speed cannot exceed drive scale.');
+ return "package org.firstinspires.ftc.teamcode.syrup;\n/** Conservative placeholders. Replace this file with the reviewed tuner export. */\npublic final class MotionLimits {\n    public static final boolean USE_PID=false, USE_VOLTAGE=false;\n    public static final double KP=.065, KI=0, KD=0, REF_VOLTS=12;\n    public static final double SPEED=8, ACCEL=10, BRAKE=10, DRIVE_SCALE=50;\n}\n".replace('SPEED=8, ACCEL=10, BRAKE=10, DRIVE_SCALE=50','SPEED='+s+', ACCEL='+a+', BRAKE='+b+', DRIVE_SCALE='+v)
+}
+const profile12=$('profile12');
+for(let [id,label,v] of [['fl','Front left','frontLeft'],['fr','Front right','frontRight'],['bl','Back left','backLeft'],['br','Back right','backRight'],['pin','Pinpoint','pinpoint'],['x','X offset · mm',0],['y','Y offset · mm',0],['speed','Speed · in/s',8],['acc','Accel · in/s²',10],['brake','Brake · in/s²',10],['scale','Drive scale · in/s',50]]){
+ let name=typeof v==='string',axis=id==='x'||id==='y';
+ $(name?'names12':axis?'offsets12':'limits12').insertAdjacentHTML('beforeend','<div><label>'+label+'<input style="display:block;width:100%" required name="'+id+'" value="'+v+'" '+(name?'maxlength="48"':'type="number" step="any"')+'></label>'+((name&&id!=='pin')||axis?'<label><input name="rev'+id+'" type="checkbox" '+(['fl','bl'].includes(id)?'checked':'')+'> Reverse</label>':'')+'</div>')
+}
+try{let d=JSON.parse(localStorage.getItem('setup12'));if(d)for(let w of profile12.elements)if(w.name){if(w.type==='checkbox')w.checked=!!d[w.name];else w.value=d[w.name]}}catch{}
+const values12=()=>Object.fromEntries(new FormData(profile12));
+profile12.oninput=()=>{try{localStorage.setItem('setup12',JSON.stringify(values12()))}catch{}checked=[];tests12=[];evaluate12();checklist();save();$('profilemsg').textContent='Profile changed · recheck calibration.'};
+function output12(m){
+ try{let d=values12(),file=m?'MotionLimits.java':'RobotConfig.java';download(file,m?motion12(d):robot12(d));$('profilemsg').textContent=file+' generated · review before deploying.'}catch(e){$('profilemsg').textContent=e.message}
+}
+profile12.onsubmit=e=>{e.preventDefault();output12(false)};
+$('motion12').onclick=()=>output12(true);
+let tests12=[],limits12=[1,3];
+try{let saved=JSON.parse(localStorage.getItem('verification12'));if(saved)[tests12,limits12]=saved}catch{}
+function evaluate12(){
+ let result=[];
+ for(let k of ['Forward','Left']){
+  let a=tests12.filter(v=>v[0]===k).slice(-3);
+  let pass=a.filter(v=>Math.hypot(v[1]-12,v[2])<=limits12[0]&&Math.abs(v[3])<=limits12[1]).length;
+  result.push(k+' · '+pass+' of 3 within tolerance'+(a.length<3?' · '+(3-a.length)+' more needed':pass===3?' · verified':' · check offsets, braking and gains, then repeat'))
+ }
+ $('review12').textContent=result.join('\n');$('last12').textContent=tests12.slice(-6).map(v=>v[0]+' · '+v[1]+' in along · '+v[2]+' in sideways · '+v[3]+'°').join('\n');
+ try{localStorage.setItem('verification12',JSON.stringify([tests12,limits12]))}catch{}
+}
+$('tol12').value=limits12[0];$('yaw12').value=limits12[1];
+$('verify12').onsubmit=e=>{
+ e.preventDefault();let v=Object.fromEntries(new FormData(e.target));
+ limits12=[+v.tol,+v.yaw];tests12.push([v.axis,+v.along,+v.cross,+v.angle]);
+ for(let k of ['along','cross','angle'])e.target.elements[k].value='';
+ evaluate12()
+};
+$('back12').onclick=()=>{tests12.pop();evaluate12()};
+evaluate12();
 </script></html>

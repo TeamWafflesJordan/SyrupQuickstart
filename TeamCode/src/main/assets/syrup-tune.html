@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{background:#0c0d18;color:#f5f4fe;font:16px/1.55 system-ui;margin:0 auto;padding:4vw;max-width:1100px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a,b,h1{color:#ffc058}h1,h2,p{margin:0 0 12px}h2{font-size:19px}header{margin-bottom:22px}small,section,p{color:#bdbed6}section,article{border:1px solid #303048;background:#161726;border-radius:18px;padding:20px;margin-bottom:16px}section{flex:1;min-width:132px;padding:15px}strong{display:block;color:white;font-size:23px}pre{font:14px/1.8 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#9fe8d6}button,select{color:white;background:#292a41;border:1px solid #484965;border-radius:10px;padding:10px 14px;font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#save{background:#ffc058;color:#211507;font-weight:bold}canvas{width:100%;display:block;margin:14px 0}label{display:inline-grid;width:30%;gap:6px}input{width:100%;padding:10px;border:1px solid #494a63;border-radius:8px;background:#0d0e19;color:white;font:inherit}#state{color:#8af3dc}span{color:#8af3dc}
 </style>
-<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.11 BETA</small><h1>Syrup Live</h1><a href="/pilot">Pilot calibration ↗</a></div><div id="state">Connecting…</div></header>
+<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.12 BETA</small><h1>Syrup Live</h1><a href="/pilot">Pilot calibration ↗</a></div><div id="state">Connecting…</div></header>
 <article><div class="row"><h2 id="label">Waiting for a trial</h2><select id="history" aria-label="Displayed trial"><option value="">Latest trial</option></select></div>
 <div class="row"><section>Position<strong id="pos">—</strong></section><section>Velocity<strong id="vel">—</strong></section><section>Axis power¹<strong id="power">—</strong></section><section>Target error<strong id="err">—</strong></section></div>
 <span>● Measured</span> &nbsp; <b id="goal">● Target</b><canvas id="chart" width="960" height="300"></canvas>
@@ -11,9 +11,9 @@
 <article><h2>Review gains</h2><p>Send trial gains to the Driver Station for review, or save them in the Java file. PID and voltage correction start disabled.</p>
 <form id="gains"><div class="row"><label>KP<input required type="number" min=".000001" max=".2" step="any" id="kp"></label><label>KI<input required type="number" min="0" max=".05" step="any" id="ki"></label><label>KD<input required type="number" min="0" max=".02" step="any" id="kd"></label></div><br>
 <nav><button type="button" id="reset">Use suggestion</button><button id="save" disabled>Download MotionLimits.java</button></nav></form><br><button id="queue">Propose trial gains</button> <small id="review">Requires driver approval. Custom trials never change autonomous defaults.</small></article>
-<article><div class="row"><h2>Field replay</h2><span id="runstate">Waiting for autonomous</span></div>
+<article id="replay"><div class="row"><h2>Syrup Replay</h2><span id="runstate">Waiting for autonomous</span></div>
 <div class="row"><div style="flex:2;min-width:230px"><canvas style="max-width:480px;margin:auto" id="map" width="600" height="600"></canvas></div><section style="flex:1"><span>● Measured</span> · <b>● Target</b><p id="stats">Run a BaseAuto route or import a recording.</p><small id="advice"></small></section></div>
-<input type="range" id="playhead" aria-label="Playback time" min="0" max="0" value="0"><nav><button id="play">Replay</button><button id="follow">Latest</button><button id="record" disabled>Save run</button><label style="width:auto">Open JSON<input id="openrun" type="file" accept=".json"></label></nav><small id="filemsg">Centered field · inches · counterclockwise degrees</small></article>
+<input type="range" id="playhead" aria-label="Playback time" min="0" max="0" value="0"><nav><button id="play">Replay</button><button id="follow">Latest</button><button id="record" disabled>Save run</button><label style="width:auto">Open JSON<input id="openrun" type="file" accept=".json"></label></nav><small id="filemsg">Centered field · inches · counterclockwise degrees</small><h3>Tracking review</h3><p id="rms12"></p><div id="spots12"></div><small>Jump to the five largest error episodes. Suggestions use measured versus target pose, not independent field measurements. Save the run before starting another. Open the saved JSON here to review offline.</small></article>
 <article><h2>Gamepad controls</h2><p>Start from rest in a clear practice area with a spotter. Hold RB with A for forward, X for left, D-pad up for rotation or down for breakaway. Release to stop. Wait for results before repositioning. Release all controls between runs. Y clears robot readings.</p><a href="https://syruppathing.com/tuning.html">Read the tuning guide ↗</a></article>
 <script>
 const $=id=>document.getElementById(id), demo=false, ctx=$('chart').getContext('2d');
@@ -90,7 +90,32 @@ function paint(){
  $('advice').textContent=max>3?'Review the largest gap. Check pose scale and reduce speed before changing gains.':'Compare repeated runs from the same start. Robot symbols show heading only.';
 }
 function halt(){clearInterval(timer9);$('play').textContent='Replay';timer9=null}
-function displayRun(data){if(!data?.rows.length)return;run=data;scrub.max=data.rows.length-1;scrub.value=scrub.max;$('record').disabled=false;paint()}
+function analyse12(rows){
+ let parts=[],peak=null,sum=0,turn=0,miss=0;
+ rows.forEach((r,i)=>{
+  let dx=r[1]-r[4],dy=r[2]-r[5],a=r[6]*Math.PI/180;
+  let dist=Math.hypot(dx,dy),yaw=Math.abs(((r[3]-r[6])%360+540)%360-180),severity=Math.max(dist/2,yaw/6);
+  sum+=dist**2;turn+=yaw**2;miss=dist;
+  if(severity<1){peak=null;return}
+  let item={i,dist,yaw,severity,side:Math.abs(dy*Math.cos(a)-dx*Math.sin(a)),stamp:r[0],wp:r[13]};
+  if(!peak||r[0]-rows[i-1][0]>250){peak=item;parts.push(item)}
+  else if(severity>peak.severity){parts[parts.length-1]=peak=item}
+ });
+ return {position:Math.sqrt(sum/rows.length),heading:Math.sqrt(turn/rows.length),miss,parts:parts.sort((a,b)=>b.severity-a.severity)}
+}
+function review12(data){
+ let report=analyse12(data.rows),box=$('spots12');box.replaceChildren();
+ $('rms12').textContent='RMS tracking error  '+report.position.toFixed(2)+' in · '+report.heading.toFixed(1)+'°   /   Last sample  '+report.miss.toFixed(2)+' in';
+ if(!report.parts.length)box.textContent='No sampled errors at or above 2 in or 6°. Check the physical endpoint separately.';
+ for(let q of report.parts.slice(0,5)){
+  let b=document.createElement('button');b.textContent='▶  '+(q.stamp/1000).toFixed(2)+' s'+(q.wp!=null?' · waypoint '+q.wp:'')+' · '+q.dist.toFixed(2)+' in · '+q.yaw.toFixed(1)+'°';
+  b.onclick=()=>{tracking=false;halt();scrub.value=q.i;paint()};
+  let p=document.createElement('p');p.textContent=q.yaw/6>=q.dist/2?'Heading dominates. Verify pod offsets and heading sign, then compare heading gains in Axis Tune.':q.side>q.dist*.707?'Lateral error dominates. Check pod alignment and strafe scale, then repeat at a lower lateral speed.':'Forward error dominates. Check drive scale and voltage. If this is a stop, repeat the braking trials before raising gain.';
+  box.append(b,p)
+ }
+}
+
+function displayRun(data){if(!data?.rows.length)return;run=data;review12(data);scrub.max=data.rows.length-1;scrub.value=scrub.max;$('record').disabled=false;paint()}
 scrub.oninput=()=>{tracking=false;halt();paint()};
 $('play').onclick=()=>{
  if(timer9){halt();return}if(!run)return;

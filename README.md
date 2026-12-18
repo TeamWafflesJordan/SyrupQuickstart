@@ -40,3 +40,9 @@ v0.9: BaseAuto logs the latest run in memory. Save JSON from /syrup. Adaptive co
 ## Pilot beta
 
 Read [Pilot instructions](https://syruppathing.com/tuning.html#pilot) before testing. Use the separate Hand pivot and Path tests TeleOps. Open http://192.168.43.1:8080/pilot on the default hub network. Results are saved locally for review and never automatically applied. Validate each change before enabling. The new cubic editor export requires this release or later. Physical validation is pending.
+
+## 0.12 tools with the 0.11 core
+
+- [Pilot](https://syruppathing.com/pilot.html) generates RobotConfig, MotionLimits and optional PilotGains for a two-pod Pinpoint mecanum robot. Use the Hub /pilot page for saved tuner readings. Keep the generated safeguards in place until hardware verification.
+- [Composer](https://syruppathing.com/editor.html#compose) exports ComposedAuto.java to TeamCode/src/main/java/org/firstinspires/ftc/teamcode/syrup. Each step combines one optional drive route with concurrent timed DC motors and a minimum wait. Shoot uses a flywheel motor and delayed feeder motor. Check motor directions, available space, shot timing and power. No velocity sensor interlock is provided. The example is disabled.
+- [Replay](https://syruppathing.com/live.html#replay) opens a saved run. Use Save run at http://192.168.43.1:8080/syrup on the default Hub network before starting another auto. Recording covers follower samples only. During stationary-only steps no samples are added. Review error peaks against independent field measurements.
