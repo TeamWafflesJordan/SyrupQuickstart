@@ -42,7 +42,10 @@ public final class SyrupTune extends LinearOpMode {
             if(held(key)&&opModeIsActive())drive.set(f,l,w);else drive.set(0,0,0);
         },e->{},.25,limits[3]);
         int i=trials.candidate();
-        if(key==5)follower.gains(custom.p,custom.i,custom.d);
+        if(key==5){
+            follower.translationPIDF(custom.p,custom.i,custom.d,custom.f);
+            follower.headingPIDF(custom.hp,custom.hi,custom.hd,custom.hf);
+        }
         else follower.gains(trials.p(model.baseP,i),0,trials.d(model.baseD,i));
         Trace.begin(key==5?"AutoTune Custom":"AutoTune "+(char)('A'+i));
         long start=System.nanoTime(),last=start;

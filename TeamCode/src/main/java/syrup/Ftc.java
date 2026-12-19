@@ -18,11 +18,15 @@ public final class Ftc {
     public static Route.Localizer driveEncoders(DcMotor fl,DcMotor fr,DcMotor bl,DcMotor br,
             com.qualcomm.robotcore.hardware.IMU imu,double ticksPerInch,double lateralScale,Route.Pose start){
         if(!(ticksPerInch>0&&lateralScale>0&&Double.isFinite(ticksPerInch+lateralScale)))throw new IllegalArgumentException();
-        return DeadWheels.two(()->{
-            double a=fl.getCurrentPosition(),b=fr.getCurrentPosition(),c=bl.getCurrentPosition(),d=br.getCurrentPosition();
-            return new DeadWheels.Reading((a+b+c+d)/(4*ticksPerInch),(-a+b+c-d)*lateralScale/(4*ticksPerInch),
-                imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES));
-        },start,0,0);
+        return Localization.mecanum(()->new double[]{fl.getCurrentPosition()/ticksPerInch,fr.getCurrentPosition()/ticksPerInch,
+            bl.getCurrentPosition()/ticksPerInch,br.getCurrentPosition()/ticksPerInch,
+            imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES)},start,lateralScale);
+    }
+    /** Requires calibrated camera extrinsics and a field tag map. Caller supplies frame conversion. */
+    public interface FieldTransform { Route.Pose convert(Pose3D pose); }
+    public static boolean aprilTag(Localization.Tags tags,org.firstinspires.ftc.vision.apriltag.AprilTagDetection detection,FieldTransform transform){
+        if(detection==null||detection.robotPose==null)return false;
+        return tags.correct(transform.convert(detection.robotPose),detection.frameAcquisitionNanoTime,System.nanoTime());
     }
     /** Caller configures pod type, offsets, directions and stationary calibration. */
     public static final class Pinpoint implements Route.Localizer {

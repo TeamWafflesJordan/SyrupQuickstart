@@ -56,6 +56,36 @@ public final class Follower {
         forwardCommand=f;leftCommand=l;turnCommand=w;drive.set(f,l,w);
     }
     private boolean adaptive;
+    private double quiet,runTime,completedDistance;
+    private Route.Pose anchor;
+    private final java.util.List<Runnable> markers=new java.util.ArrayList<>();
+    private boolean ticking;
+    /** One-shot planned distance or active time, or actual field position. */
+    public Follower marker(String event,double threshold,boolean seconds){
+        if(ticking||event==null||event.isEmpty()||!(threshold>=0&&Double.isFinite(threshold)))throw new IllegalArgumentException();
+        markers.add(()->{if((seconds?runTime:completedDistance+profile.at(time))>=threshold)fireOnce(event);});
+        return this;
+    }
+    public Follower near(String event,double x,double y,double radius){
+        if(ticking||event==null||event.isEmpty()||!(radius>0&&Double.isFinite(x+y+radius)))throw new IllegalArgumentException();
+        markers.add(()->{if(hypot(actual.x-x,actual.y-y)<=radius)fireOnce(event);});
+        return this;
+    }
+    private int markerIndex;
+    private void dispatch(){
+        for(markerIndex=0;markerIndex<markers.size();markerIndex++){
+            Runnable r=markers.get(markerIndex);
+            if(r!=null)r.run();
+            if(paused||state!=State.RUNNING)return;
+        }
+    }
+    private void fireOnce(String name){markers.set(markerIndex,null);events.fire(name);}
+    private void watchMotion(double dt){
+        boolean commanded=hypot(forwardCommand,leftCommand)>=.10||abs(turnCommand)>=.10;
+        if(!commanded||anchor==null||hypot(actual.x-anchor.x,actual.y-anchor.y)>=.18||abs(wrap(actual.heading-anchor.heading))>=1.5){
+            anchor=actual;quiet=0;
+        }else if((quiet+=dt)>=.85)throw new IllegalStateException("Stall or frozen localization");
+    }
     private double headingP=.013,sideFactor=1,positionTolerance=.75,headingTolerance=3,settle=.1;
     private boolean paused;
     public void headingGain(double p){
@@ -120,16 +150,22 @@ public final class Follower {
         if(state!=State.RUNNING)return state;
         try{
             if(!(dt>0&&dt<=.25))throw new IllegalStateException("Loop timing");
+            ticking=true;
             actual=sensor.update();
             if(paused){headingReady=false;output(0,0,0);return state;}
+            watchMotion(dt);
+            runTime+=dt;
             Plan.Leg leg=plan.legs.get(index);
             elapsed+=dt;
             if(elapsed>max(profile.duration,leg.path.length()/(maxPower*fullSpeed))*3+4+leg.wait)
                 throw new IllegalStateException("Waypoint timeout");
             if(hold>=0){
+                dispatch();
+                if(paused||state!=State.RUNNING)return state;
                 headingReady=false;output(0,0,0);
                 hold+=dt;
                 if(hold>=leg.wait){
+                    completedDistance+=leg.path.length();
                     if(++index==plan.legs.size())return finish(State.DONE);
                     profile=profiles[index];
                     previous=null;xControl.reset();yControl.reset();stable=time=elapsed=0;hold=-1;
@@ -138,8 +174,12 @@ public final class Follower {
             }
             Route.Pose ref=leg.path.at(profile.at(time));
             if(hypot(ref.x-actual.x,ref.y-actual.y)>12)throw new IllegalStateException("Tracking error");
-            if(hypot(ref.x-actual.x,ref.y-actual.y)<4)time=min(profile.duration,time+dt);
+            double gap=hypot(ref.x-actual.x,ref.y-actual.y);
+            double pace=adaptive?max(0,min(1,(4-gap)/2)):1;
+            if(gap<4)time=min(profile.duration,time+dt*pace);
             target=leg.path.at(profile.at(time));
+            dispatch();
+            if(paused||state!=State.RUNNING)return state;
             Route.Pose next=leg.path.at(profile.at(time+.03));
             double dx=target.x-actual.x,dy=target.y-actual.y,dh=wrap(target.heading-actual.heading);
             if(time>=profile.duration&&hypot(dx,dy)<positionTolerance&&abs(dh)<headingTolerance){
@@ -152,8 +192,8 @@ public final class Follower {
             }
             stable=0;
             double ex=xControl.update(dx,dt),ey=yControl.update(dy,dt);
-            double x=ex+translationF*(next.x-target.x)/(.03*fullSpeed);
-            double y=ey+translationF*(next.y-target.y)/(.03*fullSpeed);
+            double x=ex+translationF*pace*(next.x-target.x)/(.03*fullSpeed);
+            double y=ey+translationF*pace*(next.y-target.y)/(.03*fullSpeed);
             if(adaptive&&previous!=null&&dt<.1){
                 double alpha=dt/(.07+dt);
                 vx+=alpha*((actual.x-previous.x)/dt-vx);
@@ -179,7 +219,7 @@ public final class Follower {
             }else{vx=vy=0;}
             previous=actual;
             double h=toRadians(actual.heading);
-            double f=x*cos(h)+y*sin(h),l=-x*sin(h)+y*cos(h),w=yaw(dh,wrap(next.heading-target.heading)/.03,dt);
+            double f=x*cos(h)+y*sin(h),l=-x*sin(h)+y*cos(h),w=yaw(dh,pace*wrap(next.heading-target.heading)/.03,dt);
             l+=(sideFactor-1)*.065*(-dx*sin(h)+dy*cos(h));
             if(sensorV!=null){
                 double volts=sensorV.getVoltage();

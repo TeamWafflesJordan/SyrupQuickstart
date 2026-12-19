@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{background:#0c0d18;color:#f5f4fe;font:16px/1.55 system-ui;margin:0 auto;padding:4vw;max-width:1100px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a,b,h1{color:#ffc058}h1,h2,p{margin:0 0 12px}h2{font-size:19px}header{margin-bottom:22px}small,section,p{color:#bdbed6}section,article{border:1px solid #303048;background:#161726;border-radius:18px;padding:20px;margin-bottom:16px}section{flex:1;min-width:132px;padding:15px}strong{display:block;color:white;font-size:23px}pre{font:14px/1.8 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#9fe8d6}button,select{color:white;background:#292a41;border:1px solid #484965;border-radius:10px;padding:10px 14px;font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#save{background:#ffc058;color:#211507;font-weight:bold}canvas{width:100%;display:block;margin:14px 0}label{display:inline-grid;width:30%;gap:6px}input{width:100%;padding:10px;border:1px solid #494a63;border-radius:8px;background:#0d0e19;color:white;font:inherit}#state{color:#8af3dc}span{color:#8af3dc}
 </style>
-<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.12 BETA</small><h1>Syrup Live</h1><a href="/pilot">Pilot calibration ↗</a></div><div id="state">Connecting…</div></header>
+<header><div><small>SYRUP PATHING &nbsp; / &nbsp; 0.13 BETA</small><h1>Syrup Live</h1><a href="/pilot">Pilot calibration ↗</a></div><div id="state">Connecting…</div></header>
 <article><div class="row"><h2 id="label">Waiting for a trial</h2><select id="history" aria-label="Displayed trial"><option value="">Latest trial</option></select></div>
 <div class="row"><section>Position<strong id="pos">—</strong></section><section>Velocity<strong id="vel">—</strong></section><section>Axis power¹<strong id="power">—</strong></section><section>Target error<strong id="err">—</strong></section></div>
 <span>● Measured</span> &nbsp; <b id="goal">● Target</b><canvas id="chart" width="960" height="300"></canvas>
@@ -10,10 +10,10 @@
 <article><h2>AutoTune</h2><p><b>Axis Tune only</b> · Hold RB + A for a 25° left turn or RB + X for a 6-inch left strafe. Repeat each six times. Copy the chosen values to FirstAuto. The following controls apply to Syrup Tune only.</p><p>First collect three forward and three strafe runs. Then hold RB + D-pad right for one 8-inch trial. Repeat six times from the same starting point. Lower scores are better. Keep the lane clear and release to abort.</p><pre id="report">Waiting for Syrup Tune…</pre></article>
 <article><h2>Review gains</h2><p>Send trial gains to the Driver Station for review, or save them in the Java file. PID and voltage correction start disabled.</p>
 <form id="gains"><div class="row"><label>KP<input required type="number" min=".000001" max=".2" step="any" id="kp"></label><label>KI<input required type="number" min="0" max=".05" step="any" id="ki"></label><label>KD<input required type="number" min="0" max=".02" step="any" id="kd"></label></div><br>
-<nav><button type="button" id="reset">Use suggestion</button><button id="save" disabled>Download MotionLimits.java</button></nav></form><br><button id="queue">Propose trial gains</button> <small id="review">Requires driver approval. Custom trials never change autonomous defaults.</small></article>
+<details><summary>Feedforward and heading · Hub trials</summary><div class="row"><label>Drive F<input type="number" step="any" id="gain_f" value="1" min="0" max="1.25"></label><label>Heading P<input type="number" step="any" id="gain_hp" value="0.013" min="0.003" max="0.025"></label><label>Heading I<input type="number" step="any" id="gain_hi" value="0" min="0" max="0.005"></label><label>Heading D<input type="number" step="any" id="gain_hd" value="0" min="0" max="0.01"></label><label>Heading F<input type="number" step="any" id="gain_hf" value="0" min="0" max="0.01"></label></div><p>Accepted settings apply to the next held trial only for this tuning session. The Java limit download stores drive PID. Use Pilot for the full PIDF file.</p></details><nav><button type="button" id="reset">Use suggestion</button><button id="save" disabled>Download MotionLimits.java</button></nav></form><br><button id="queue">Propose trial gains</button> <small id="review">Requires driver approval. Custom trials never change autonomous defaults.</small></article>
 <article id="replay"><div class="row"><h2>Syrup Replay</h2><span id="runstate">Waiting for autonomous</span></div>
 <div class="row"><div style="flex:2;min-width:230px"><canvas style="max-width:480px;margin:auto" id="map" width="600" height="600"></canvas></div><section style="flex:1"><span>● Measured</span> · <b>● Target</b><p id="stats">Run a BaseAuto route or import a recording.</p><small id="advice"></small></section></div>
-<input type="range" id="playhead" aria-label="Playback time" min="0" max="0" value="0"><nav><button id="play">Replay</button><button id="follow">Latest</button><button id="record" disabled>Save run</button><label style="width:auto">Open JSON<input id="openrun" type="file" accept=".json"></label></nav><small id="filemsg">Centered field · inches · counterclockwise degrees</small><h3>Tracking review</h3><p id="rms12"></p><div id="spots12"></div><small>Jump to the five largest error episodes. Suggestions use measured versus target pose, not independent field measurements. Save the run before starting another. Open the saved JSON here to review offline.</small></article>
+<input type="range" id="playhead" aria-label="Playback time" min="0" max="0" value="0"><nav><button id="play">Replay</button><button id="follow">Latest</button><button id="record" disabled>Save run</button><label style="width:auto">Open JSON<input id="openrun" type="file" accept=".json"></label></nav><small id="filemsg">Centered field · inches · counterclockwise degrees</small><h3>Syrup Intelligence</h3><p>Rule-based estimates from driving samples. Compare the same route under similar conditions. Test one change at a time.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="summary13"></pre><nav><button id="reference13">Set reference</button><button id="report13">Save review</button></nav><p id="delta13" style="white-space:pre-line"></p><h3>Tracking review</h3><p id="rms12"></p><div id="spots12"></div><small>Jump to the five largest error episodes. Suggestions use measured versus target pose, not independent field measurements. Save the run before starting another. Open the saved JSON here to review offline.</small></article>
 <article><h2>Gamepad controls</h2><p>Start from rest in a clear practice area with a spotter. Hold RB with A for forward, X for left, D-pad up for rotation or down for breakaway. Release to stop. Wait for results before repositioning. Release all controls between runs. Y clears robot readings.</p><a href="https://syruppathing.com/tuning.html">Read the tuning guide ↗</a></article>
 <script>
 const $=id=>document.getElementById(id), demo=false, ctx=$('chart').getContext('2d');
@@ -90,6 +90,45 @@ function paint(){
  $('advice').textContent=max>3?'Review the largest gap. Check pose scale and reduce speed before changing gains.':'Compare repeated runs from the same start. Robot symbols show heading only.';
 }
 function halt(){clearInterval(timer9);$('play').textContent='Replay';timer9=null}
+function diagnose13(rows){
+ let peak=0,over=0,low=Infinity,turn=0,lag=0,moving=0,maxGap=0;
+ for(let i=1;i<rows.length;i++){
+  let a=rows[i-1],b=rows[i],dt=(b[0]-a[0])/1000;
+  if(b[7]>0)low=Math.min(low,b[7]);
+  maxGap=Math.max(maxGap,dt);
+  if(dt<=0||dt>.25)continue;
+  let x=b[4]-a[4],y=b[5]-a[5],ds=Math.hypot(x,y);
+  peak=Math.max(peak,Math.hypot(b[1]-a[1],b[2]-a[2])/dt);
+  turn=Math.max(turn,Math.abs(((b[3]-b[6])%360+540)%360-180));
+  if(ds<.02)continue;
+  let err=((b[1]-b[4])*x+(b[2]-b[5])*y)/ds;
+  moving+=dt;if(err< -1)lag+=dt;
+  let q=rows[i+1]||b;
+  if(Math.hypot(q[4]-b[4],q[5]-b[5])<.02){
+   for(let j=i;j<rows.length&&rows[j][0]-b[0]<=500&&Math.hypot(rows[j][4]-b[4],rows[j][5]-b[5])<.1;j++)
+    over=Math.max(over,((rows[j][1]-b[4])*x+(rows[j][2]-b[5])*y)/ds)
+  }
+ }
+ let tips=[];
+ if(maxGap>.25)tips.push('Recording gap over 250 ms. Inspect the timestamps for pauses or stationary steps.');
+ if(low<11.5)tips.push('Repeat with a charged battery before tuning.');
+ if(over>.75)tips.push('Possible overshoot. Repeat the braking trials, then test a 10% lower deceleration limit to start braking earlier.');
+ if(moving&&lag/moving>.25)tips.push('Frequent lag. Check full-speed scale, then compare against a run with lower acceleration.');
+ if(turn>6)tips.push('Verify the CCW sign and offsets before comparing heading gains.');
+ return {peak,over,low,turn,tips}
+}
+let reference13;
+$('reference13').onclick=()=>{if(run?.rows.length){reference13={report:analyse12(run.rows),state:run.state,seconds:run.rows.at(-1)[0]/1000};$('delta13').textContent='Reference set. Open the next recording of the same route.'}};
+function insight13(data,report){
+ const d=diagnose13(data.rows);
+ $('summary13').textContent=[data.state+' · '+data.rows.length+' samples','Peak measured speed '+d.peak.toFixed(1)+' in/s','Estimated stop overshoot '+d.over.toFixed(2)+' in','Peak heading gap '+d.turn.toFixed(1)+'°',Number.isFinite(d.low)?'Lowest battery '+d.low.toFixed(2)+' V':'Battery not recorded',...d.tips].join('\n');
+ if(reference13){
+  let prev=reference13.report;
+  $('delta13').textContent='Change from '+reference13.state+' reference · negative means lower\nRMS '+(report.position-prev.position).toFixed(2)+' in · heading '+(report.heading-prev.heading).toFixed(2)+'° · last error '+(report.miss-prev.miss).toFixed(2)+' in · elapsed '+(data.rows.at(-1)[0]/1000-reference13.seconds).toFixed(2)+' s';
+ }
+ $('report13').onclick=()=>download('SyrupReview.txt',[$('summary13').textContent,$('rms12').textContent,$('delta13').textContent,$('spots12').innerText].join('\n'))
+}
+
 function analyse12(rows){
  let parts=[],peak=null,sum=0,turn=0,miss=0;
  rows.forEach((r,i)=>{
@@ -106,7 +145,7 @@ function analyse12(rows){
 function review12(data){
  let report=analyse12(data.rows),box=$('spots12');box.replaceChildren();
  $('rms12').textContent='RMS tracking error  '+report.position.toFixed(2)+' in · '+report.heading.toFixed(1)+'°   /   Last sample  '+report.miss.toFixed(2)+' in';
- if(!report.parts.length)box.textContent='No sampled errors at or above 2 in or 6°. Check the physical endpoint separately.';
+ insight13(data,report);if(!report.parts.length)box.textContent='No sampled errors at or above 2 in or 6°. Check the physical endpoint separately.';
  for(let q of report.parts.slice(0,5)){
   let b=document.createElement('button');b.textContent='▶  '+(q.stamp/1000).toFixed(2)+' s'+(q.wp!=null?' · waypoint '+q.wp:'')+' · '+q.dist.toFixed(2)+' in · '+q.yaw.toFixed(1)+'°';
   b.onclick=()=>{tracking=false;halt();scrub.value=q.i;paint()};
@@ -149,9 +188,11 @@ $('queue').onclick=async()=>{
  try{
  let [p,i,d]=['kp','ki','kd'].map(id=>$(id).valueAsNumber);
  if(!(p>=.005&&p<=.09&&i>=0&&i<=.01&&d>=0&&d<=.01)){msg.textContent='Trial limits · P 0.005–0.09, I and D 0–0.01';return}
+ let [f,hp,hi,hd,hf]=['f','hp','hi','hd','hf'].map(k=>$('gain_'+k).valueAsNumber);
+ if(![f,hp,hi,hd,hf].every(Number.isFinite))throw Error();
  let token=await (await fetch('/syrup-review',{cache:'no-store'})).text();
  if(!token)throw Error();
- let reply=await fetch('/syrup-review?'+new URLSearchParams({p,i,d}),{method:'POST',headers:{'X-Syrup-Review':token}});
+ let reply=await fetch('/syrup-review?'+new URLSearchParams({p,i,d,f,hp,hi,hd,hf}),{method:'POST',headers:{'X-Syrup-Review':token}});
  if(await reply.text()!=='queued')throw Error();
  msg.textContent='Check the Driver Station. LB + A accepts and LB + B rejects. Release all buttons before holding RB + Left for a trial.';
  }catch{msg.textContent='Check Syrup Tune is running at 192.168.43.1:8080 and clear any pending proposal.'}

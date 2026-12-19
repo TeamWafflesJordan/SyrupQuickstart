@@ -1,3 +1,13 @@
+buildscript {
+    if (project.findProperty("syrupSloth") == "true") {
+        repositories {
+            google()
+            mavenCentral()
+            maven { url = uri("https://repo.dairy.foundation/releases") }
+        }
+        dependencies { classpath "dev.frozenmilk:Load:0.3.2" }
+    }
+}
 apply plugin: 'com.android.application'
 
 //
@@ -26,4 +36,16 @@ android {
 
 dependencies {
     implementation project(':FtcRobotController')
+}
+
+if (project.findProperty("syrupSloth") == "true") {
+    apply plugin: 'dev.frozenmilk.sinister.sloth.load'
+    repositories {
+        maven { url = uri("https://repo.dairy.foundation/releases") }
+        maven { url = uri("https://maven.brott.dev/") }
+    }
+    dependencies {
+        implementation 'dev.frozenmilk.sinister:Sloth:0.3.2'
+        implementation 'com.acmerobotics.slothboard:dashboard:0.3.2+0.6.0'
+    }
 }

@@ -46,3 +46,20 @@ Read [Pilot instructions](https://syruppathing.com/tuning.html#pilot) before tes
 - [Pilot](https://syruppathing.com/pilot.html) generates RobotConfig, MotionLimits and optional PilotGains for a two-pod Pinpoint mecanum robot. Use the Hub /pilot page for saved tuner readings. Keep the generated safeguards in place until hardware verification.
 - [Composer](https://syruppathing.com/editor.html#compose) exports ComposedAuto.java to TeamCode/src/main/java/org/firstinspires/ftc/teamcode/syrup. Each step combines one optional drive route with concurrent timed DC motors and a minimum wait. Shoot uses a flywheel motor and delayed feeder motor. Check motor directions, available space, shot timing and power. No velocity sensor interlock is provided. The example is disabled.
 - [Replay](https://syruppathing.com/live.html#replay) opens a saved run. Use Save run at http://192.168.43.1:8080/syrup on the default Hub network before starting another auto. Recording covers follower samples only. During stationary-only steps no samples are added. Review error peaks against independent field measurements.
+
+## 0.13 beta · development and practice
+
+Use a clean FTC SDK 12 project. The core, examples and both web assets should match this release. Back up team code first. Real-robot validation and head-to-head measurements are pending.
+
+### Optional Sloth and Slothboard
+
+Quickstart defaults to the normal Robot Controller build. For an isolated practice project add `syrupSloth=true` to the project gradle.properties. Sync and do a normal full install first. Do not add standard FTC Dashboard alongside Slothboard. With the robot stopped, use `./gradlew :TeamCode:deploySloth` for TeamCode changes. Run `./gradlew :TeamCode:removeSlothRemote` before a normal install while the option is enabled. Changes to dependencies or assets require a full build. Disable the option and install a normal build for a clean baseline. Check Hub pages and OpMode registration after reloading. No hot reload or robot commands are performed by the website.
+
+- [Sloth setup and compatibility](https://github.com/Dairy-Foundation/Sloth)
+- [Pilot calibration](https://syruppathing.com/pilot.html?v=130)
+- [Examples and API](https://syruppathing.com/docs.html?v=130#api13)
+- [Practice protocol](https://syruppathing.com/tuning.html?v=130#bench13)
+
+Start with the disabled FirstAuto example. SensorAuto illustrates alternative tracking. Verify mounting and direction. AssistExample uses a pre-cleared lane and a held gamepad control. MarkerAuto shows nonblocking subsystem hooks. These examples must be adapted before use.
+
+The stall cutoff detects little measured movement under sustained commands. It cannot detect a sliding wheel or all collisions. The optional replan uses a caller-provided planner, with no built-in obstacle sensing. AprilTag corrections require a known field transform and calibrated camera. Keep an operator ready to stop.

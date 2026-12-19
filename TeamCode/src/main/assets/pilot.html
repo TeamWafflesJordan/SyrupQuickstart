@@ -3,8 +3,11 @@
 *{box-sizing:border-box}body{background:#101018;color:#f6f6fb;max-width:1080px;margin:auto;padding:4vw;font:16px/1.55 system-ui}header,nav,.grid{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}a,h1,b{color:#ffc260}h1,h2{margin:0 0 8px}small,p{color:#bec0d1}article,details{background:#1b1b28;border:1px solid #38384a;padding:20px;border-radius:15px;margin:16px 0}button,input,select{font:inherit;color:white;background:#101019;border:1px solid #424355;border-radius:9px;padding:9px;max-width:100%}button,summary{cursor:pointer}button{background:#303040}button.main{background:#ffc260;color:#211704;font-weight:600}label{display:grid;gap:4px;flex:1 1 130px;font-size:14px;color:#cecede;min-width:0}input[type=checkbox],progress{accent-color:#ffbf50}progress{width:100%}pre{white-space:pre-wrap;color:#89e6d7;font:14px/1.65 monospace;overflow-wrap:anywhere}#steps label{display:block;font-size:16px;padding:13px 0;border-top:1px solid #343443}#steps input{margin-right:10px}#steps small{display:block;margin-left:24px}#gain label{flex:1 1 18%}#bench{overflow:auto}table{width:100%;font-size:13px;text-align:left;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #393949;white-space:nowrap}
 </style>
 <header><h1>Syrup Pilot</h1><nav><a href="https://syruppathing.com/setup.html">Setup</a><a id="live" href="/syrup">Live dashboard ↗</a></nav></header>
-<p id="where">On the Control Hub · 0.12 beta</p>
-<article><h2>01 &nbsp; Build your robot profile</h2>
+<p id="where">On the Control Hub · 0.13 beta</p>
+<article><h2>Choose your tracking hardware</h2><select id="sensor13" aria-label="Localization source"><option>Pinpoint · two pods</option><option>SparkFun OTOS</option><option>Drive encoders + IMU</option><option>Two dead wheels + IMU</option><option>Three dead wheels</option></select><p id="steps13"></p>
+ <details><summary>Hand test · check signs and scale</summary>
+ <p>With motor power off and tracking initialized, zero the pose before each test. Move forward 12 inches, left 12 inches and rotate 90° counterclockwise separately. Enter the resulting X, Y and heading changes.</p>
+ <div id="checks13" class="grid"></div><p id="signs13" role="status" style="white-space:pre-line"></p></details></article><article><h2>01 &nbsp; Build your robot profile</h2>
 <p>Mecanum · goBILDA Pinpoint · two pods. Match names to the Control Hub configuration. Reverse means the corresponding motor or encoder reads in the opposite direction.</p>
 <form id="profile12"><div class="grid" id="names12"></div>
 <label>Pod type <select name="pod"><option value="bar">4-Bar</option><option value="swing">Swingarm</option></select></label>
@@ -132,4 +135,12 @@ $('verify12').onsubmit=e=>{
 };
 $('back12').onclick=()=>{tests12.pop();evaluate12()};
 evaluate12();
-</script></html>
+const hints13=['Use RobotConfig below, then Pose check and Hand pivot.','Use SensorAuto.Source.OTOS. Set mounting offset and calibrated scalars. Calibrate while stationary.','Use SensorAuto.Source.DRIVE_IMU. Set hub orientation, ticks per inch and lateral scale.','Use SensorAuto.Source.TWO_IMU. Set parallel and perpendicular encoder names, ticks per inch, offsets and hub orientation.','Use SensorAuto.Source.THREE. Check that LEFT_Y exceeds RIGHT_Y, then set SIDE_X and ticks per inch.'];
+ $('sensor13').onchange=()=>{let i=$('sensor13').selectedIndex;$('steps13').textContent=hints13[i]+(i?' Use the disabled SensorAuto example in Quickstart. The generator, powered tests and Composer below still target Pinpoint.':'')};
+ $('sensor13').onchange();
+ $('checks13').innerHTML=['Forward X','Left Y','Turn °'].map(label=>'<label>'+label+'<input type="number" step="any"></label>').join('');
+ $('checks13').oninput=()=>{$('signs13').textContent=Array.from($('checks13').querySelectorAll('input'),(el,i)=>{
+ let goal=i===2?90:12,v=el.valueAsNumber;
+ return ['Forward','Left','Turn'][i]+' · '+(!Number.isFinite(v)?'Pending':Math.abs(v)<goal*.05?'No movement. Check wiring or axis.':v<0?'Sign reversed. Check direction and mapping.':Math.abs(v-goal)>(i===2?3:1)?'Check scale, mounting and slip.':'Within test tolerance.')
+ }).join('\n')};
+ </script></html>
