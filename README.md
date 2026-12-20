@@ -1,4 +1,6 @@
-# Syrup Quickstart · 0.11 beta
+# Syrup Quickstart · 0.13 beta
+
+Clone this complete Android Studio project to get Syrup Pathing 0.13 beta for a Pinpoint-equipped FTC mecanum robot with X-pattern rollers.
 
 FTC SDK 12.0.0 · Java · Pinpoint and X-roller mecanum.
 The SDK base comes from FIRST-Tech-Challenge/FtcRobotController v12.0, with unused samples removed. LICENSE covers the FIRST SDK sources. The Gradle wrapper and standard FTC public debug keystore are included in the complete starter only. Never use that shared debug key for production signing.
