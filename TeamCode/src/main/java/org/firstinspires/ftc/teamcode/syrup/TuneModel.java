@@ -4,6 +4,7 @@ import java.util.Locale;
 
 /** Inputs are signed inches along the commanded axis and seconds. */
 public final class TuneModel {
+    private static final double MAX_SPREAD=.40;
     private final double[][][] runs=new double[2][3][3];
     final int[] count=new int[2];
     String add(int axis,double early,double middle,double end,double t1,double t2,double t3,double stopped){
@@ -24,7 +25,7 @@ public final class TuneModel {
         for(int axis=0;axis<2;axis++)for(int k=0;k<3;k++){
             double[] a={runs[axis][0][k],runs[axis][1][k],runs[axis][2][k]};
             Arrays.sort(a);
-            if(a[2]-a[0]>.4*a[1])return null;
+            if(a[2]-a[0]>MAX_SPREAD*a[1])return null;
             out[k]=Math.min(out[k],a[1]);
         }
         return new double[]{.8*out[0],Math.min(72,.7*out[1]),Math.min(72,.7*out[2]),out[0]/.25};
@@ -44,21 +45,50 @@ public final class TuneModel {
         double[] b=a.clone();Arrays.sort(b);return b[1];
     }
     private boolean stable(double[] a){
-        double[] b=a.clone();Arrays.sort(b);return b[2]-b[0]<=.4*b[1];
+        double[] b=a.clone();Arrays.sort(b);return b[2]-b[0]<=MAX_SPREAD*b[1];
     }
     double[] stats(int axis){
         double[] out=new double[3];
         for(int k=0;k<3;k++)out[k]=median(new double[]{runs[axis][0][k],runs[axis][1][k],runs[axis][2][k]});
         return out;
     }
-    final Trials trials=new Trials();
+    Trials trials=new Trials();
+    void retryAxis(int axis){
+        count[axis]=0;
+        for(double[] run:runs[axis])Arrays.fill(run,0);
+        Arrays.fill(volts,axis*3,axis*3+3,0);
+        trials=new Trials();baseP=baseD=0;
+    }
+    String diagnosticReport(){
+        StringBuilder text=new StringBuilder();
+        String[] axisNames={"Forward","Left"},metrics={"Speed (in/s)","Accel (in/s²)","Brake (in/s²)"};
+        for(int axis=0;axis<2;axis++){
+            if(count[axis]==0)continue;
+            text.append("\n").append(axisNames[axis]).append(" trial measurements:");
+            for(int k=0;k<3;k++){
+                text.append("\n").append(metrics[k]).append(": ");
+                double[] values=new double[count[axis]];
+                for(int i=0;i<count[axis];i++){
+                    values[i]=runs[axis][i][k];
+                    if(i>0)text.append(", ");
+                    text.append(String.format(Locale.US,"%.2f",values[i]));
+                }
+                if(values.length==3){
+                    Arrays.sort(values);double spread=(values[2]-values[0])/values[1];
+                    text.append(String.format(Locale.US," | spread %.1f%% %s (limit %.0f%%)",100*spread,spread<=MAX_SPREAD?"PASS":"FAIL",100*MAX_SPREAD));
+                }
+            }
+        }
+        return text.toString();
+    }
     double baseP,baseD;
     String report(String status){
         String text="Forward "+count[0]+"/3   Left "+count[1]+"/3   Turn "+turns+"/3   Ramp "+ramps+"/3\n"+status;
         if(turns==3)text+=stable(turn)?String.format(Locale.US,"\nCCW at 18%% %.1f deg/s  Coast %.1f deg",median(turn),median(coast)):"\nTurn inconsistent. Reset to retry";
         if(ramps==3)text+=stable(threshold)?String.format(Locale.US,"\nBreakaway proxy %.1f%% power",100*median(threshold)):"\nRamp inconsistent. Reset to retry";
+        text+=diagnosticReport();
         double[] v=result();
-        if(v==null)return text+(count[0]+count[1]==6?"\nHigh variation. Reset and repeat.":"");
+        if(v==null)return text+(count[0]+count[1]==6?"\nHigh variation. Review FAIL rows. LB+Up retries forward; LB+Down retries left.":"");
         double[] f=stats(0),l=stats(1);
         double low=99,high=0,sum=0;
         for(double z:volts){if(!valid(z))return text+"\nMissing voltage. Reset and repeat";low=Math.min(z,low);high=Math.max(z,high);sum+=z;}

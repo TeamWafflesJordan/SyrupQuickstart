@@ -2,8 +2,8 @@
 <style>
 *{box-sizing:border-box}body{background:#101018;color:#f6f6fb;max-width:1080px;margin:auto;padding:4vw;font:16px/1.55 system-ui}header,nav,.grid{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}a,h1,b{color:#ffc260}h1,h2{margin:0 0 8px}small,p{color:#bec0d1}article,details{background:#1b1b28;border:1px solid #38384a;padding:20px;border-radius:15px;margin:16px 0}button,input,select{font:inherit;color:white;background:#101019;border:1px solid #424355;border-radius:9px;padding:9px;max-width:100%}button,summary{cursor:pointer}button{background:#303040}button.main{background:#ffc260;color:#211704;font-weight:600}label{display:grid;gap:4px;flex:1 1 130px;font-size:14px;color:#cecede;min-width:0}input[type=checkbox],progress{accent-color:#ffbf50}progress{width:100%}pre{white-space:pre-wrap;color:#89e6d7;font:14px/1.65 monospace;overflow-wrap:anywhere}#steps label{display:block;font-size:16px;padding:13px 0;border-top:1px solid #343443}#steps input{margin-right:10px}#steps small{display:block;margin-left:24px}#gain label{flex:1 1 18%}#bench{overflow:auto}table{width:100%;font-size:13px;text-align:left;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #393949;white-space:nowrap}
 </style>
-<header><h1>Syrup Pilot</h1><nav><a href="https://syruppathing.com/setup.html">Setup</a><a id="live" href="/syrup">Live dashboard ↗</a></nav></header>
-<p id="where">On the Control Hub · 0.13 beta</p>
+<header><h1>Syrup Pilot</h1><nav><a href="/syrup-guide">Complete tuning guide (offline)</a><a href="https://syruppathing.com/setup.html">Setup</a><a id="live" href="/syrup">Live dashboard ↗</a></nav></header>
+<p id="where">On the Control Hub · 0.14 beta</p>
 <article><h2>Choose your tracking hardware</h2><select id="sensor13" aria-label="Localization source"><option>Pinpoint · two pods</option><option>SparkFun OTOS</option><option>Drive encoders + IMU</option><option>Two dead wheels + IMU</option><option>Three dead wheels</option></select><p id="steps13"></p>
  <details><summary>Hand test · check signs and scale</summary>
  <p>With motor power off and tracking initialized, zero the pose before each test. Move forward 12 inches, left 12 inches and rotate 90° counterclockwise separately. Enter the resulting X, Y and heading changes.</p>
@@ -18,6 +18,7 @@
 <article><h2 id="title">Calibration checklist</h2><progress max="7" value="0" id="bar"></progress>
 <p>Use a clear practice field with a spotter and an operator ready to stop. Release the test controls to cancel powered trials. Wait for a complete stop before repositioning. The checklist records your review only.</p>
 <div id="steps"></div><button id="reset">Reset checklist</button></article>
+<article><h2>Live calibration</h2><p>Start Hand pivot on the Driver Station. Watch the signed turn and both offset estimates here. Rejected averages are diagnostic only and never applied.</p><pre id="liveReport" role="status">Waiting for hub…</pre></article>
 <article><h2>Calibration notebook</h2><p>Latest saved results by test. Compare dates before combining sessions. Results never apply themselves. The hub retains them in app storage until overwritten or app data is cleared.</p><pre id="result">Waiting for hub…</pre>
 <textarea id="notes" style="width:100%;padding:12px" rows="3" placeholder="Robot, pod type, field surface and observations" aria-label="Report notes"></textarea><nav><button id="report" class="main">Save report</button><button id="refresh">Refresh readings</button></nav></article>
 <details><summary>Independent PIDF settings</summary><p>Enter reviewed values. Translation F scales planned velocity divided by DRIVE_SCALE. Heading F multiplies degrees per second. Start with default I and D. Evaluate one change at a time. This generator exports a disabled override.</p><form id="gain"></form></details>
@@ -42,8 +43,8 @@ function save(){try{localStorage.setItem(key,JSON.stringify({trials,checked,note
 function download(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 let guide=[
 ['Hardware','Back up TeamCode. Configure Pinpoint, motor names and pod type. Leave CHECKED false.'],
-['Motor directions','Secure the robot on stands. In Wheel check, turn each wheel forward by hand and verify the proposed mapping.'],
-['Pod offsets','Verify Pose check signs and scale. Run Hand pivot. Mark the tracking center on the floor. Tap A, rotate the chassis by hand 180° left about that point, then tap A. Repeat to the right. Compare against physical measurements. Enter reviewed offsets in mm and verify again.'],
+['Motor directions','Secure the robot on stands. With motor encoders, use Wheel check and hand-turn each wheel. Without drive encoders, use Powered wheel check: stand clear, select a motor with D-pad, then hold RB + A for one 0.5-second pulse at 15% power. Release to stop. Review mapping and direction before enabling normal movement.'],
+['Pod offsets','Verify Pose check signs and scale. Run Hand pivot. Mark the tracking center on the floor. Tap A, rotate +180° left, tap A to finish. Tap A again for a new start, rotate -180° right, then tap A. Review the two estimates and their disagreement on the live panel. Compare against physical measurements. Enter reviewed offsets in mm and verify again.'],
 ['Drive and braking','After verification, enable CHECKED and rebuild. In Syrup Tune run RB+A forward and RB+X left three times each. Stop the OpMode to save a consistent set. Review MotionLimits.java in Live before rebuilding.'],
 ['Feedback','Use Syrup Tune for forward comparisons and Axis Tune for heading and strafe. Six trials per comparison. Stop after each session. Review the scores and settings.'],
 ['Path tracking','In Path tests hold RB+A for 12 inches forward or RB+X for 12 inches left. RB+Up follows a bend ending 12 inches forward and 12 left. Repeat the curve six times from the same mark to compare correction.'],
@@ -57,9 +58,9 @@ function progress(){let n=checked.filter(Boolean).length;$('bar').value=n;$('tit
 $('notes').oninput=save;$('reset').onclick=()=>{checked=[];checklist();save()};checklist();
 async function refresh(){
  if(remote){$('live').href='live.html';$('where').textContent='Practice planner · Open http://192.168.43.1:8080/pilot on the robot network for saved measurements.';$('refresh').hidden=true;$('result').textContent='Offline planner · No hub readings';return}
- try{let r=await fetch('/syrup-results',{cache:'no-store'});if(!r.ok)throw Error();$('result').textContent=(await r.text())||'No saved results yet.'}catch{$('result').textContent='Hub offline. Reconnect and refresh.'}
+ try{let [live,r]=await Promise.all([fetch('/syrup-data',{cache:'no-store'}),fetch('/syrup-results',{cache:'no-store'})]);if(!live.ok||!r.ok)throw Error();$('liveReport').textContent=(await live.text())||'Start a calibration OpMode.';$('result').textContent=(await r.text())||'No saved results yet.'}catch{$('liveReport').textContent='Hub offline. Reconnect and refresh.';$('result').textContent='Hub offline. Reconnect and refresh.'}
 }
-$('refresh').onclick=refresh;refresh();
+$('refresh').onclick=refresh;refresh();if(!remote)setInterval(refresh,1000);
 let spec=[['Translation',[.065,0,0,1],[.2,.05,.02,1.5]],['Heading',[.013,0,0,0],[.025,.005,.01,.01]],['Curve',[.001],[.004]]];
 for(let [name,base,max] of spec)$('gain').insertAdjacentHTML('beforeend','<p>'+name+'</p><div class="grid">'+base.map((v,i)=>'<label>'+('PIDF'[i]&&name!=='Curve'?'PIDF'[i]:'Gain')+'<input type="number" required step="any" min="'+(i||name==='Curve'?0:name==='Heading' ? .003:.000001)+'" max="'+max[i]+'" value="'+v+'"></label>').join('')+'</div>');
 $('gain').insertAdjacentHTML('beforeend','<br><button>Save PilotGains.java</button>');

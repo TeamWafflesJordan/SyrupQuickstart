@@ -2,6 +2,7 @@ package syrup;
 import static java.lang.Math.*;
 /** Two hand-pivot trials about a fixed physical center. Distances in millimeters. */
 public final class OffsetFit {
+    public static final double MAX_PAIR_DIFF_MM=6.0;
     public static double[] estimate(Route.Pose a,Route.Pose b,double configuredX,double configuredY){
         double t=toRadians(b.heading-a.heading),s=sin(t),k=1-cos(t),det=s*s+k*k;
         if(det<3.7)throw new IllegalArgumentException("Aim for half a turn");
@@ -13,7 +14,7 @@ public final class OffsetFit {
         return new double[]{px,py};
     }
     public static double[] combine(double[] a,double[] b){
-        if(hypot(a[0]-b[0],a[1]-b[1])>6)throw new IllegalArgumentException("Pivot estimates differ by over 6 mm. Reset and retry");
+        if(hypot(a[0]-b[0],a[1]-b[1])>MAX_PAIR_DIFF_MM)throw new IllegalArgumentException("Pivot estimates differ by over 6 mm. Reset and retry");
         return new double[]{(a[0]+b[0])/2,(a[1]+b[1])/2};
     }
 }

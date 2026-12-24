@@ -40,11 +40,12 @@ public final class PilotDrive extends LinearOpMode {
         double x=mode==1?0:12,y=mode==0?0:12;
         double cx=curve?12:x/2,cy=curve?0:y/2;
         double ex=a.x+c*x-s*y,ey=a.y+s*x+c*y;
-        Plan plan=new Plan(a.x,a.y,a.heading,min(8,MotionLimits.SPEED),min(14,MotionLimits.ACCEL),min(14,MotionLimits.BRAKE),"",0)
+        Plan plan=new Plan(a.x,a.y,a.heading,min(6,MotionLimits.SPEED),min(12,MotionLimits.ACCEL),min(12,MotionLimits.BRAKE),"",0)
             .curve(a.x+c*cx-s*cy,a.y+s*cx+c*cy,ex,ey,a.heading,"",0);
         Follower f=new Follower(plan,pose,(u,v,w)->{
             if(opModeIsActive()&&hold(mode))drive.set(u,v,w);else drive.set(0,0,0);
         },name->{},.25,MotionLimits.DRIVE_SCALE);
+        if(MotionLimits.USE_PID)f.gains(MotionLimits.KP,MotionLimits.KI,MotionLimits.KD);
         PilotGains.apply(f);
         if(curve){f.adaptive(true);f.centripetal(coefficients[trials.candidate()]);}
         long begin=System.nanoTime(),last=begin;double sum=0,time=0;

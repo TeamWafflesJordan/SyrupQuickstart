@@ -19,6 +19,11 @@ public final class SyrupTune extends LinearOpMode {
         telemetry.addLine("Hold RB + A forward or RB + X left. RB + Up turn / Down ramp. RB + Right AutoTune. Y resets.");
         telemetry.update();
     }
+    private void saveDriveStatus(String status){
+        String report=model.report(status);
+        if(model.count[0]+model.count[1]>0)TunePage.save("Drive diagnostics",report);
+        if(report.contains("REF_VOLTS"))TunePage.save("Drive",report);
+    }
     private boolean held(int axis){
         boolean[] keys={gamepad1.a,gamepad1.x,gamepad1.dpad_up,gamepad1.dpad_down,gamepad1.dpad_right,gamepad1.dpad_left};
         int n=0;for(boolean key:keys)if(key)n++;
@@ -143,19 +148,24 @@ public final class SyrupTune extends LinearOpMode {
                         GainReview.pending=null;
                     }
                 }
+                if(armed&&gamepad1.left_bumper&&!gamepad1.right_bumper&&!gamepad1.a&&!gamepad1.b&&!gamepad1.x&&!gamepad1.y&&!gamepad1.dpad_left&&!gamepad1.dpad_right&&(gamepad1.dpad_up!=gamepad1.dpad_down)){
+                    int axis=gamepad1.dpad_up?0:1;
+                    model.retryAxis(axis);GainReview.open();custom=null;Trace.begin("Idle");armed=false;
+                    status=(axis==0?"Forward":"Left")+" trials cleared; other axis retained";
+                }
                 if(armed&&gamepad1.y&&!gamepad1.right_bumper){model=new TuneModel();GainReview.open();custom=null;Trace.begin("Idle");armed=false;status="Reset";}
-                if(armed&&(held(4)||held(5))){armed=false;status=compare(held(5)?5:4);}
-                if(armed&&(held(2)||held(3))){armed=false;status=extra(held(2)?2:3);}
+                if(armed&&(held(4)||held(5))){armed=false;status=compare(held(5)?5:4);saveDriveStatus(status);}
+                if(armed&&(held(2)||held(3))){armed=false;status=extra(held(2)?2:3);saveDriveStatus(status);}
                 if(armed&&(held(0)||held(1))){
                     int axis=held(0)?0:1;
                     armed=false;
-                    status=model.count[axis]==3?"Axis complete":measure(axis);
+                    status=model.count[axis]==3?"Axis complete":measure(axis);saveDriveStatus(status);
                 }
                 show(status);sleep(25);
             }
         }finally{
             drive.set(0,0,0);
-            GainReview.close();TunePage.report=model.report("Stopped");if(TunePage.report.contains("REF_VOLTS"))TunePage.save("Drive",TunePage.report);
+            GainReview.close();TunePage.report=model.report("Stopped");if(model.count[0]+model.count[1]>0)TunePage.save("Drive diagnostics",TunePage.report);if(TunePage.report.contains("REF_VOLTS"))TunePage.save("Drive",TunePage.report);
         }
     }
     private String measure(int axis) throws InterruptedException {
